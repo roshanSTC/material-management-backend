@@ -1050,11 +1050,12 @@ def _project_summary_response(project):
                 .order_by(SupplierOrderConfirmation.id.desc())
                 .first()
             )
-            if order_conf and order_conf.expected_delivery_date:
+            exp_del = getattr(order_conf, "expected_delivery_date", None) if order_conf else None
+            if exp_del:
                 target_delivery_date = (
-                    order_conf.expected_delivery_date.isoformat()
-                    if hasattr(order_conf.expected_delivery_date, "isoformat")
-                    else str(order_conf.expected_delivery_date)[:10]
+                    exp_del.isoformat()
+                    if hasattr(exp_del, "isoformat")
+                    else str(exp_del)[:10]
                 )
         except Exception as exc:
             db.session.rollback()
@@ -1156,7 +1157,7 @@ def _project_summary_response(project):
         )
         if cust_payments:
             paid_sum = sum(
-                float(p.payment_amount or 0) + float(p.tds or 0) + float(p.ld or 0)
+                float(p.payment_received or 0) + float(p.tds_deducted or 0) + float(p.ld_deducted or 0)
                 for p in cust_payments
             )
             latest_cust = cust_payments[-1]

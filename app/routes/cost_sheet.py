@@ -405,7 +405,7 @@ def _handle_update_cost_sheet(cost_sheet_id, data=None):
             q_no = item_data.get("quotationNumber")
             q_idx = item_data.get("quotationIndex")
 
-            if item_id and item_id in existing_items_by_id:
+            if item_id and item_id in existing_items_by_id and item_id not in kept_item_ids:
                 ex = existing_items_by_id[item_id]
                 ex.quotation_number = q_no
                 ex.quotation_index = q_idx

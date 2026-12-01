@@ -98,6 +98,45 @@ STEP_NEXT_ACTIONS = {
     14: "Payment to Supplier",
 }
 
+FORM_STATUS_LABELS = {
+    "FORM_01_PQB": "PQB Issued",
+    "FORM_02_PQB_BID_DOCUMENT": "PQB Bid Document Submitted",
+    "FORM_03_CORRIGENDUM": "Corrigendum Issued",
+    "FORM_04_LTE": "LTE Issued",
+    "FORM_05_NAC": "NAC Issued",
+    "FORM_06_CONSULTANCY_INVOICE": "Consultancy Invoice Issued",
+    "FORM_07_EOI": "EOI Issued",
+    "FORM_08_CUSTOMER_QUERY": "Customer Query Received",
+    "FORM_09_RFQ": "RFQ Sent",
+    "FORM_10_COST_SHEET": "Cost Sheet Prepared",
+    "FORM_11_SUPPLIER_QUOTATION": "Supplier Quotation Received",
+    "FORM_12_CUSTOMER_QUOTATION": "Customer Quotation Sent",
+    "FORM_13_PAC_TENDER": "PAC Tender Issued",
+    "FORM_14_PURCHASE_ORDER": "Purchase Order Issued",
+    "FORM_15_BID_DOCUMENT": "Bid Document Submitted",
+    "FORM_16_ORDER_CONFIRMATION": "Order Confirmation Sent",
+    "FORM_17_PROFORMA_INVOICE": "Supplier Proforma Invoice Received",
+    "FORM_18_SUPPLIER_INVOICE": "Supplier Invoice Received",
+    "FORM_19_SUPPLIER_PACKING_LIST": "Supplier Packing List Received",
+    "FORM_20_PAYMENT_TO_SUPPLIER": "Payment to Supplier Made",
+    "FORM_21_TRANSPORTATION_DETAILS": "Transportation Details Updated",
+    "FORM_22_PAYMENT_FROM_CUSTOMER": "Payment from Customer Received",
+    "FORM_23_WARRANTY_CERTIFICATE": "Warranty Certificate Issued",
+    "FORM_24_DELIVERY_CHALLAN": "Delivery Challan Issued",
+    "FORM_25_CUSTOMER_PACKING_LIST": "Customer Packing List Issued",
+    "FORM_26_TAX_INVOICE_CUSTOMER": "Customer Invoice Issued",
+    "FORM_27_SHIPPING_CLEARANCE": "Shipping & Clearance Updated",
+    "FORM_28_FREIGHT_CHA": "Freight Forwarder / CHA Updated",
+    "FORM_29_BID_DOC_TECHNO_COMMERCIAL": "Techno-Commercial Bid Submitted",
+    "FORM_30_TECHNO_COMMERCIAL_TENDER": "Techno-Commercial Tender Issued",
+    "FORM_31_BID_DOC_LTE": "LTE Bid Document Submitted",
+    "FORM_32_EWAY_BILL": "E-Way Bill Generated",
+    "FORM_33_STE": "STE Issued",
+    "FORM_34_BID_DOC_STE": "STE Bid Document Submitted",
+    "FORM_35_ICB": "ICB Issued",
+    "FORM_36_BID_DOC_ICB": "ICB Bid Document Submitted",
+}
+
 LABEL_BY_KEY = {
     "pqb_closing_date_time": "PQB Closed",
     "closing_date_time": "Closing Date",
@@ -966,14 +1005,19 @@ def _project_summary_response(project):
             curr_s = saved_steps[-1]
 
         current_step_number = curr_s.step_order or curr_s.step_number or 1
-        current_step_name = curr_s.step_name or STEP_NAMES.get(current_step_number) or f"Step {current_step_number}"
         current_form_code = getattr(curr_s, "form_code", None)
+        current_step_name = (
+            FORM_STATUS_LABELS.get(current_form_code)
+            or curr_s.step_name
+            or STEP_NAMES.get(current_step_number)
+            or f"Step {current_step_number}"
+        )
     else:
         total_steps = 0
         completed_steps_count = 0
         progress_percentage = 0
         current_step_number = 0
-        current_step_name = "No steps attached"
+        current_step_name = "Not Started"
         current_form_code = None
         in_progress_steps = []
         active_or_completed_steps = []

@@ -83,7 +83,7 @@ class SupplierOrderConfirmation(db.Model):
         nullable=True,
     )
 
-    currency_unit = db.Column(
+    currency = db.Column(
         db.String(20),
         nullable=True,
     )

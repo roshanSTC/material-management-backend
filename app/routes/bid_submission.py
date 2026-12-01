@@ -1,6 +1,4 @@
-import json
-
-from flask import current_app, jsonify, make_response, request, send_file
+from flask import current_app, jsonify, request, send_file
 from flask_jwt_extended import get_jwt_identity, jwt_required
 from flask_smorest import Blueprint
 from marshmallow import ValidationError
@@ -33,6 +31,12 @@ from app.services.bid_submission_service import (
     update_bid_submission_transaction,
 )
 from app.services.storage.factory import get_storage
+from app.utils.parsing_utils import format_decimal_str as _format_decimal_str
+from app.utils.payload_utils import (
+    error_response as _error,
+    extract_payload_and_files as _base_extract_payload_and_files,
+    resolve_project_customer,
+)
 from app.utils.remark_utils import get_step_remarks_for_response
 
 bid_submission_bp = Blueprint(
@@ -41,14 +45,6 @@ bid_submission_bp = Blueprint(
     url_prefix="/api/v1/bid-submissions",
     description="Bid Submission APIs",
 )
-
-
-
-def _error(code: str, message: str, status: int):
-    return make_response(
-        jsonify({"success": False, "error": {"code": code, "message": message}}),
-        status,
-    )
 
 
 def _bid_submission_response(bid_submission):
@@ -161,8 +157,7 @@ def _bid_submission_response(bid_submission):
         "bid_validity": bid_submission.bid_validity,
         "warranty_period": bid_submission.warranty_period,
         "gst_pct": gst_str,
-        "currency_unit": bid_submission.currency_unit,
-        "currency_symbol": bid_submission.currency_symbol,
+        "currency": bid_submission.currency,
         "remarks": get_step_remarks_for_response(
             project_id=bid_submission.project_id,
             step_number=7,
@@ -203,17 +198,6 @@ def _bid_submission_response(bid_submission):
     }
 
 
-def _format_decimal_str(val, places=2):
-    if val is None:
-        return None
-    try:
-        from decimal import Decimal
-        d = Decimal(str(val).strip())
-        return f"{d:.{places}f}"
-    except Exception:
-        return str(val)
-
-
 def _latest_bid_submission_response(bid_submission):
     return {
         "delivery_terms": bid_submission.delivery_terms,
@@ -232,55 +216,13 @@ def _latest_bid_submission_response(bid_submission):
         ],
         "payment_terms": bid_submission.payment_terms,
         "warranty_period": bid_submission.warranty_period,
-        "currency_unit": bid_submission.currency_unit,
-        "currency_symbol": bid_submission.currency_symbol,
+        "currency": bid_submission.currency,
     }
 
 
 def _extract_payload_and_files():
-    files = []
-    if request.files:
-        files = request.files.getlist("file") or request.files.getlist("files")
-        if not files:
-            files = list(request.files.values())
-
-    if request.is_json:
-        raw_payload = request.get_json(silent=True) or {}
-        if isinstance(raw_payload, dict) and "data" in raw_payload and isinstance(raw_payload["data"], str):
-            try:
-                raw_payload = json.loads(raw_payload["data"])
-            except Exception:
-                pass
-    else:
-        data_raw = request.form.get("data")
-        if data_raw:
-            try:
-                raw_payload = json.loads(data_raw)
-            except (json.JSONDecodeError, TypeError) as exc:
-                raise ValidationError(f"Invalid JSON in form data: {exc}")
-        else:
-            raw_payload = request.form.to_dict()
-
-    # Auto-resolve / link customer if provided and project doesn't have customer_id yet
-    pid = raw_payload.get("project_id")
-    if pid:
-        try:
-            pid = int(pid)
-            from app.models import Customer, Project
-            project = db.session.get(Project, pid)
-            if project and not project.customer_id:
-                c_name = raw_payload.get("customer_name") or "Default Customer"
-                cust = db.session.execute(
-                    db.select(Customer).where(Customer.name.ilike(str(c_name).strip()))
-                ).scalars().first()
-                if not cust:
-                    cust = Customer(name=str(c_name).strip())
-                    db.session.add(cust)
-                    db.session.flush()
-                project.customer_id = cust.id
-        except Exception:
-            pass
-
+    raw_payload, files = _base_extract_payload_and_files(include_all_files=True)
+    resolve_project_customer(raw_payload, create_default=True)
     return raw_payload, files
 
 

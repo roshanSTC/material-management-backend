@@ -1,6 +1,4 @@
-import json
-
-from flask import current_app, jsonify, make_response, request
+from flask import current_app, jsonify, request
 from flask_jwt_extended import get_jwt_identity, jwt_required
 from flask_smorest import Blueprint
 from marshmallow import ValidationError
@@ -32,6 +30,11 @@ from app.services.supplier_proforma_invoice_service import (
     list_supplier_proforma_invoice_records,
     update_supplier_proforma_invoice_transaction,
 )
+from app.utils.payload_utils import (
+    error_response as _error,
+    extract_payload_and_files as _extract_payload_and_files,
+)
+from app.utils.remark_utils import get_step_remarks_for_response
 
 supplier_proforma_invoice_bp = Blueprint(
     "supplier_proforma_invoices",
@@ -39,16 +42,6 @@ supplier_proforma_invoice_bp = Blueprint(
     url_prefix="/api/v1/proforma-invoices",
     description="Supplier Proforma Invoice APIs",
 )
-
-
-def _error(code: str, message: str, status: int):
-    return make_response(
-        jsonify({"success": False, "error": {"code": code, "message": message}}),
-        status,
-    )
-
-
-from app.utils.remark_utils import get_step_remarks_for_response
 
 
 def _proforma_invoice_response(invoice):
@@ -176,30 +169,6 @@ def _latest_supplier_proforma_invoice_response(invoice):
         "total_amount": _format_decimal_str(total_amt, places=2),
         "warranty_period": invoice.warranty_period,
     }
-
-
-
-def _extract_payload_and_files():
-    content_type = request.content_type or ""
-    files = []
-    raw_payload = {}
-
-    if "multipart/form-data" in content_type:
-        data_raw = request.form.get("data")
-        if data_raw:
-            try:
-                raw_payload = json.loads(data_raw)
-            except (json.JSONDecodeError, TypeError) as exc:
-                raise ValidationError(f"Invalid JSON in form data: {exc}")
-        else:
-            raw_payload = request.form.to_dict()
-
-        if "file" in request.files:
-            files = request.files.getlist("file")
-    else:
-        raw_payload = request.get_json(silent=True) or {}
-
-    return raw_payload, files
 
 
 def _handle_create_supplier_proforma_invoice():

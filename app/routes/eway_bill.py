@@ -1,7 +1,6 @@
 from datetime import datetime
-import json
 
-from flask import current_app, jsonify, make_response, request
+from flask import current_app, jsonify, request
 from flask_jwt_extended import get_jwt_identity, jwt_required
 from flask_smorest import Blueprint
 from marshmallow import ValidationError
@@ -29,6 +28,11 @@ from app.services.attachment_service import (
 )
 from app.services.step_remark_service import sync_step_remarks
 from app.services.storage.factory import get_storage
+from app.utils.payload_utils import (
+    cleanup_uploaded_files as _cleanup_uploaded_files,
+    error_response as _error,
+    extract_payload_and_files as _extract_payload_and_files,
+)
 from app.utils.remark_utils import get_step_remarks_for_response
 
 eway_bill_bp = Blueprint(
@@ -39,55 +43,12 @@ eway_bill_bp = Blueprint(
 )
 
 
-def _error(code: str, message: str, status_code: int = 400):
-    return make_response(
-        jsonify({"success": False, "error": {"code": code, "message": message}}),
-        status_code,
-    )
-
-
 def _get_user_id() -> int:
     try:
         identity = get_jwt_identity()
         return int(identity) if identity is not None else 1
     except Exception:
         return 1
-
-
-def _extract_payload_and_files():
-    content_type = request.content_type or ""
-    files = []
-    raw_payload = {}
-
-    if "multipart/form-data" in content_type:
-        data_raw = request.form.get("data")
-        if data_raw:
-            try:
-                raw_payload = json.loads(data_raw)
-            except (json.JSONDecodeError, TypeError) as exc:
-                raise ValidationError(f"Invalid JSON in form data: {exc}")
-        else:
-            raw_payload = request.form.to_dict()
-
-        for key in ["file", "files", "attachments"]:
-            if key in request.files:
-                files.extend(request.files.getlist(key))
-    else:
-        raw_payload = request.get_json(silent=True) or {}
-
-    return raw_payload, files
-
-
-def _cleanup_uploaded_files(storage_keys: list[str]) -> None:
-    storage = get_storage()
-    for storage_key in storage_keys:
-        try:
-            if storage.exists(storage_key):
-                storage.delete(storage_key)
-        except Exception:
-            current_app.logger.exception(
-                "Failed to cleanup attachment: %s", storage_key
-            )
 
 
 def _serialize_attachments(entity_id: int):

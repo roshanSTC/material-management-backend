@@ -1,13 +1,16 @@
-import json
 from datetime import date, datetime
 from decimal import Decimal
 
-from flask import current_app, jsonify, make_response, request
+from flask import current_app, jsonify, request
 from flask_jwt_extended import get_jwt_identity, jwt_required
 from flask_smorest import Blueprint
 from marshmallow import ValidationError
 
 from app.extensions.database import db
+from app.utils.payload_utils import (
+    error_response as _error,
+    extract_payload_and_files as _base_extract_payload_and_files,
+)
 from app.models import (
     BidDocumentIcb,
     BidDocumentIcbItem,
@@ -170,26 +173,7 @@ def _get_step_num_for_form(project_id: int, possible_codes: list[str], default: 
 
 
 def _extract_payload_and_files():
-    content_type = request.content_type or ""
-    files = []
-    raw_payload = {}
-
-    if "multipart/form-data" in content_type:
-        data_raw = request.form.get("data")
-        if data_raw:
-            try:
-                raw_payload = json.loads(data_raw)
-            except (json.JSONDecodeError, TypeError) as exc:
-                raise ValidationError(f"Invalid JSON in form data: {exc}")
-        else:
-            raw_payload = request.form.to_dict()
-
-        for key in request.files:
-            files.extend(request.files.getlist(key))
-    else:
-        raw_payload = request.get_json(silent=True) or {}
-
-    return raw_payload, files
+    return _base_extract_payload_and_files(include_all_files=True)
 
 
 def _get_user_id():
@@ -316,10 +300,6 @@ def _sync_step(project_id: int, form_code: str, status: str, data_dict: dict):
     except Exception as exc:
         db.session.rollback()
         current_app.logger.warning(f"Failed to sync step {form_code} for project {project_id}: {exc}")
-
-
-def _error(code: str, message: str, status_code: int = 400):
-    return make_response(jsonify({"success": False, "error": {"code": code, "message": message}}), status_code)
 
 
 # =========================================================================

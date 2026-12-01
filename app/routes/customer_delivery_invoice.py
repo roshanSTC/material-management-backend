@@ -1,6 +1,4 @@
-import json
-
-from flask import current_app, jsonify, make_response, request
+from flask import current_app, jsonify, request
 from flask_jwt_extended import get_jwt_identity, jwt_required
 from flask_smorest import Blueprint
 from marshmallow import ValidationError
@@ -30,6 +28,11 @@ from app.services.customer_delivery_invoice_service import (
     update_customer_delivery_invoice_transaction,
 )
 from app.services.storage.factory import get_storage
+from app.utils.payload_utils import (
+    cleanup_uploaded_files as _cleanup_uploaded_files,
+    error_response as _error,
+    extract_payload_and_files as _extract_payload_and_files,
+)
 from app.utils.remark_utils import get_step_remarks_for_response
 
 customer_delivery_invoice_bp = Blueprint(
@@ -38,13 +41,6 @@ customer_delivery_invoice_bp = Blueprint(
     url_prefix="/api/v1/customer-tax-invoices",
     description="Customer Tax / Delivery Invoice APIs",
 )
-
-
-def _error(code: str, message: str, status: int):
-    return make_response(
-        jsonify({"success": False, "error": {"code": code, "message": message}}),
-        status,
-    )
 
 
 def _customer_delivery_invoice_response(invoice):
@@ -180,59 +176,6 @@ def _latest_customer_delivery_invoice_response(invoice):
         "total_net_amount": _format_decimal_str(tot_net, places=2),
         "total_gross_amount": _format_decimal_str(tot_gross, places=2),
     }
-
-
-def _extract_payload_and_files():
-    content_type = request.content_type or ""
-    files = []
-    raw_payload = {}
-
-    if "multipart/form-data" in content_type:
-        data_raw = request.form.get("data")
-        if data_raw:
-            try:
-                raw_payload = json.loads(data_raw)
-            except (json.JSONDecodeError, TypeError) as exc:
-                raise ValidationError(f"Invalid JSON in form data: {exc}")
-        else:
-            raw_payload = request.form.to_dict()
-
-        if "file" in request.files:
-            files = request.files.getlist("file")
-        elif "files" in request.files:
-            files = request.files.getlist("files")
-        elif "attachments" in request.files:
-            files = request.files.getlist("attachments")
-    else:
-        data_raw = request.form.get("data")
-        if data_raw:
-            try:
-                raw_payload = json.loads(data_raw)
-            except (json.JSONDecodeError, TypeError) as exc:
-                raise ValidationError(f"Invalid JSON in form data: {exc}")
-        else:
-            raw_payload = request.get_json(silent=True) or request.form.to_dict() or {}
-
-        if "file" in request.files:
-            files = request.files.getlist("file")
-        elif "files" in request.files:
-            files = request.files.getlist("files")
-        elif "attachments" in request.files:
-            files = request.files.getlist("attachments")
-
-    return raw_payload, files
-
-
-def _cleanup_uploaded_files(storage_keys: list[str]) -> None:
-    storage = get_storage()
-    for storage_key in storage_keys:
-        try:
-            if storage.exists(storage_key):
-                storage.delete(storage_key)
-        except Exception:
-            current_app.logger.exception(
-                "Failed to cleanup attachment: %s", storage_key
-            )
 
 
 def _handle_create_customer_delivery_invoice():

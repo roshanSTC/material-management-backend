@@ -10,46 +10,11 @@ from app.utils.date_utils import parse_date_input
 from app.utils.remark_utils import normalize_remark_for_db
 
 
-def _parse_date_val(val) -> date | None:
-    if val is None:
-        return None
-    if isinstance(val, date) and not isinstance(val, datetime):
-        return val
-    if isinstance(val, datetime):
-        return val.date()
-    s = str(val).strip()
-    if not s:
-        return None
-    parsed = parse_date_input(s)
-    if parsed is not None:
-        return parsed
-    try:
-        if "T" in s:
-            return datetime.fromisoformat(s.replace("Z", "+00:00")).date()
-        return date.fromisoformat(s)
-    except Exception:
-        return None
-
-
-def _parse_decimal_val(val) -> Decimal | None:
-    if val is None:
-        return None
-    if isinstance(val, (int, float, Decimal)):
-        return Decimal(str(val))
-    s = str(val).strip()
-    if not s:
-        return None
-    match = re.search(r"[-+]?(?:\d*\.\d+|\d+)", s)
-    if not match:
-        return None
-    return Decimal(match.group(0))
-
-
-def _normalize_optional_string(val) -> str | None:
-    if val is None:
-        return None
-    s = str(val).strip()
-    return s if s else None
+from app.utils.parsing_utils import (
+    normalize_optional_string as _normalize_optional_string,
+    parse_date_val as _parse_date_val,
+    parse_decimal_val as _parse_decimal_val,
+)
 
 
 def _replace_items(eway_bill: EWayBill, items: list[dict]) -> None:

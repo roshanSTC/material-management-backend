@@ -19,42 +19,11 @@ def get_project(project_id: int) -> Project | None:
 from app.utils.remark_utils import normalize_remark_for_db
 
 
-def _normalize_optional_string(value) -> str | None:
-    if value is None:
-        return None
-    if isinstance(value, (list, dict)):
-        return normalize_remark_for_db(value)
-    cleaned = str(value).strip()
-    return cleaned if cleaned else None
-
-
-def _parse_date_val(val) -> date | None:
-    if val is None:
-        return None
-    if isinstance(val, date) and not isinstance(val, datetime):
-        return val
-    if isinstance(val, datetime):
-        return val.date()
-    s = str(val).strip()
-    if not s:
-        return None
-    if "T" in s:
-        return datetime.fromisoformat(s.replace("Z", "+00:00")).date()
-    return date.fromisoformat(s)
-
-
-def _parse_decimal_val(val) -> Decimal | None:
-    if val is None:
-        return None
-    if isinstance(val, (int, float, Decimal)):
-        return Decimal(str(val))
-    s = str(val).strip()
-    if not s:
-        return None
-    match = re.search(r"[-+]?(?:\d*\.\d+|\d+)", s)
-    if not match:
-        return None
-    return Decimal(match.group(0))
+from app.utils.parsing_utils import (
+    normalize_optional_string as _normalize_optional_string,
+    parse_date_val as _parse_date_val,
+    parse_decimal_val as _parse_decimal_val,
+)
 
 
 def _replace_items(

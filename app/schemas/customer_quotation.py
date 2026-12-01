@@ -54,8 +54,7 @@ class CustomerQuotationCreateSchema(Schema):
     quotation_no = fields.String(required=True, validate=validate.Length(min=1, max=100))
     quotation_date = FlexibleDate(required=False, allow_none=True, load_default=date.today)
     quotation_value = fields.Raw(required=False, allow_none=True)
-    currency_unit = fields.String(required=False, allow_none=True)
-    currency_symbol = fields.String(required=False, allow_none=True)
+    currency = fields.String(required=False, allow_none=True, validate=validate.Length(max=20))
     total_net_amount = fields.Decimal(
         required=False,
         allow_none=True,
@@ -84,8 +83,7 @@ class CustomerQuotationUpdateSchema(Schema):
     quotation_no = fields.String(required=False, validate=validate.Length(min=1, max=100))
     quotation_date = FlexibleDate(required=False, allow_none=True)
     quotation_value = fields.Raw(required=False, allow_none=True)
-    currency_unit = fields.String(required=False, allow_none=True)
-    currency_symbol = fields.String(required=False, allow_none=True)
+    currency = fields.String(required=False, allow_none=True, validate=validate.Length(max=20))
     total_net_amount = fields.Decimal(
         required=False,
         allow_none=True,
@@ -144,8 +142,7 @@ class CustomerQuotationResponseSchema(Schema):
     quotation_no = fields.String(required=True)
     quotation_date = fields.Date(required=True)
     quotation_value = fields.Decimal(as_string=True, places=2, required=True)
-    currency_unit = fields.String(allow_none=True)
-    currency_symbol = fields.String(allow_none=True)
+    currency = fields.String(allow_none=True)
     total_net_amount = fields.Decimal(as_string=True, places=2, allow_none=True)
     quotation_validity = fields.String(allow_none=True)
     remarks = fields.Raw(allow_none=True)

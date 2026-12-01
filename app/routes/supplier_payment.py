@@ -1,6 +1,4 @@
-import json
-
-from flask import current_app, jsonify, make_response, request
+from flask import current_app, jsonify, request
 from flask_jwt_extended import get_jwt_identity, jwt_required
 from flask_smorest import Blueprint
 from marshmallow import ValidationError
@@ -31,6 +29,13 @@ from app.services.supplier_payment_service import (
     update_supplier_payment_transaction,
 )
 from app.services.storage.factory import get_storage
+from app.utils.parsing_utils import format_decimal_str as _format_decimal
+from app.utils.payload_utils import (
+    cleanup_uploaded_files as _cleanup_uploaded_files,
+    error_response as _error,
+    extract_payload_and_files as _base_extract_payload_and_files,
+    resolve_project_supplier,
+)
 from app.utils.remark_utils import get_step_remarks_for_response
 
 supplier_payment_bp = Blueprint(
@@ -39,23 +44,6 @@ supplier_payment_bp = Blueprint(
     url_prefix="/api/v1/supplier-payments",
     description="Supplier Payment APIs",
 )
-
-
-def _error(code: str, message: str, status: int):
-    return make_response(
-        jsonify({"success": False, "error": {"code": code, "message": message}}),
-        status,
-    )
-
-
-def _format_decimal(val):
-    if val is None:
-        return None
-    try:
-        from decimal import Decimal
-        return f"{Decimal(str(val)):.2f}"
-    except Exception:
-        return str(val)
 
 
 def _supplier_payment_response(payment):
@@ -140,96 +128,9 @@ def _supplier_payment_response(payment):
 
 
 def _extract_payload_and_files():
-    content_type = request.content_type or ""
-    files = []
-    raw_payload = {}
-
-    if "multipart/form-data" in content_type:
-        data_raw = request.form.get("data")
-        if data_raw:
-            try:
-                raw_payload = json.loads(data_raw)
-            except (json.JSONDecodeError, TypeError) as exc:
-                raise ValidationError(f"Invalid JSON in form data: {exc}")
-        else:
-            raw_payload = request.form.to_dict()
-
-        if "file" in request.files:
-            files = request.files.getlist("file")
-        elif "files" in request.files:
-            files = request.files.getlist("files")
-        elif "attachments" in request.files:
-            files = request.files.getlist("attachments")
-    else:
-        data_raw = request.form.get("data")
-        if data_raw:
-            try:
-                raw_payload = json.loads(data_raw)
-            except (json.JSONDecodeError, TypeError) as exc:
-                raise ValidationError(f"Invalid JSON in form data: {exc}")
-        else:
-            raw_payload = request.get_json(silent=True) or request.form.to_dict() or {}
-
-        if "file" in request.files:
-            files = request.files.getlist("file")
-        elif "files" in request.files:
-            files = request.files.getlist("files")
-        elif "attachments" in request.files:
-            files = request.files.getlist("attachments")
-
-    if isinstance(raw_payload, dict) and "data" in raw_payload:
-        inner = raw_payload["data"]
-        if isinstance(inner, str):
-            try:
-                raw_payload = json.loads(inner)
-            except Exception:
-                pass
-        elif isinstance(inner, dict):
-            raw_payload = inner
-
-    # Auto-resolve supplier_id if missing and project or supplier_name is provided
-    if isinstance(raw_payload, dict):
-        pid = raw_payload.get("project_id") or raw_payload.get("projectId")
-        if pid:
-            try:
-                pid = int(pid)
-                from app.models import Project, Supplier
-                project = db.session.get(Project, pid)
-                if project:
-                    if not raw_payload.get("supplier_id") and not raw_payload.get("supplierId"):
-                        if project.supplier_id:
-                            raw_payload["supplier_id"] = project.supplier_id
-                        elif raw_payload.get("supplier_name"):
-                            s_name = str(raw_payload.get("supplier_name")).strip()
-                            supp = Supplier.query.filter_by(name=s_name).first()
-                            if not supp:
-                                supp = Supplier(name=s_name)
-                                db.session.add(supp)
-                                db.session.flush()
-                            raw_payload["supplier_id"] = supp.id
-                            project.supplier_id = supp.id
-                            db.session.flush()
-                    elif not project.supplier_id:
-                        s_id = raw_payload.get("supplier_id") or raw_payload.get("supplierId")
-                        if s_id:
-                            project.supplier_id = int(s_id)
-                            db.session.flush()
-            except Exception:
-                pass
-
+    raw_payload, files = _base_extract_payload_and_files()
+    resolve_project_supplier(raw_payload, create_default=False)
     return raw_payload, files
-
-
-def _cleanup_uploaded_files(storage_keys: list[str]) -> None:
-    storage = get_storage()
-    for storage_key in storage_keys:
-        try:
-            if storage.exists(storage_key):
-                storage.delete(storage_key)
-        except Exception:
-            current_app.logger.exception(
-                "Failed to cleanup attachment: %s", storage_key
-            )
 
 
 def _handle_create_supplier_payment():

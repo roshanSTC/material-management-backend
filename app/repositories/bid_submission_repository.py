@@ -1,11 +1,16 @@
-import re
-from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy.orm import selectinload
 
 from app.extensions.database import db
 from app.models import BidSubmission, BidSubmissionItem, CustomerTender, Project
+from app.utils.parsing_utils import (
+    normalize_currency,
+    normalize_optional_string as _normalize_optional_string,
+    parse_date_val as _parse_date_val,
+    parse_datetime_val as _parse_datetime_val,
+    parse_decimal_val as _parse_decimal_val,
+)
 
 
 def get_project(project_id: int) -> Project | None:
@@ -28,68 +33,6 @@ def get_latest_customer_tender_for_project(project_id: int) -> CustomerTender | 
     )
 
 
-from app.utils.remark_utils import normalize_remark_for_db
-
-
-def _normalize_optional_string(value) -> str | None:
-    if value is None:
-        return None
-    if isinstance(value, (list, dict)):
-        return normalize_remark_for_db(value)
-    cleaned = str(value).strip()
-    return cleaned if cleaned else None
-
-
-def _parse_datetime_val(val) -> datetime | None:
-    if val is None:
-        return None
-    if isinstance(val, datetime):
-        return val
-    if isinstance(val, date):
-        return datetime.combine(val, datetime.min.time())
-    s = str(val).strip()
-    if not s:
-        return None
-    if "T" in s:
-        return datetime.fromisoformat(s.replace("Z", "+00:00"))
-    return datetime.fromisoformat(s)
-
-
-def _parse_date_val(val) -> date | None:
-    if val is None:
-        return None
-    if isinstance(val, datetime):
-        return val.date()
-    if isinstance(val, date):
-        return val
-    s = str(val).strip()
-    if not s:
-        return None
-    if "T" in s:
-        try:
-            return datetime.fromisoformat(s.replace("Z", "+00:00")).date()
-        except Exception:
-            return None
-    try:
-        return date.fromisoformat(s)
-    except Exception:
-        return None
-
-
-def _parse_decimal_val(val) -> Decimal | None:
-    if val is None:
-        return None
-    if isinstance(val, (int, float, Decimal)):
-        return Decimal(str(val))
-    s = str(val).strip()
-    if not s:
-        return None
-    match = re.search(r"[-+]?(?:\d*\.\d+|\d+)", s)
-    if not match:
-        return None
-    return Decimal(match.group(0))
-
-
 def _replace_items(bid_submission: BidSubmission, items: list[dict]) -> None:
     bid_submission.items.clear()
     for idx, item in enumerate(items, start=1):
@@ -108,7 +51,7 @@ def _replace_items(bid_submission: BidSubmission, items: list[dict]) -> None:
             unit_price=unit_price_val,
             quantity=quantity_val,
             total_amount=total_amount_val,
-            currency=_normalize_optional_string(item.get("currency")),
+            currency=normalize_currency(item.get("currency")),
         )
         bid_submission.items.append(sub_item)
 
@@ -140,8 +83,7 @@ def create_bid_submission(*, data: dict) -> BidSubmission:
         total_net_amount=_parse_decimal_val(data.get("total_net_amount")),
         gst_amount=_parse_decimal_val(data.get("gst_amount")),
         total_gross_amount=_parse_decimal_val(data.get("total_gross_amount")),
-        currency_unit=_normalize_optional_string(data.get("currency_unit")),
-        currency_symbol=_normalize_optional_string(data.get("currency_symbol")),
+        currency=normalize_currency(data.get("currency")),
         remark=_normalize_optional_string(
             data.get("remark") or data.get("remarks")
         ),
@@ -230,10 +172,8 @@ def update_bid_submission(
         bid_submission.gst_amount = _parse_decimal_val(data["gst_amount"])
     if "total_gross_amount" in data:
         bid_submission.total_gross_amount = _parse_decimal_val(data["total_gross_amount"])
-    if "currency_unit" in data:
-        bid_submission.currency_unit = _normalize_optional_string(data["currency_unit"])
-    if "currency_symbol" in data:
-        bid_submission.currency_symbol = _normalize_optional_string(data["currency_symbol"])
+    if "currency" in data:
+        bid_submission.currency = normalize_currency(data["currency"])
     if "remark" in data or "remarks" in data:
         bid_submission.remark = _normalize_optional_string(
             data.get("remark") or data.get("remarks")

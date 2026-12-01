@@ -1,11 +1,15 @@
-import re
-from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy.orm import selectinload
 
 from app.extensions.database import db
 from app.models import Customer, CustomerQuotation, CustomerQuotationItem, Project
+from app.utils.parsing_utils import (
+    normalize_currency,
+    normalize_optional_string as _normalize_optional_string,
+    parse_date_val as _parse_date_val,
+    parse_decimal_val as _parse_decimal_val,
+)
 
 
 def get_project(project_id: int) -> Project | None:
@@ -14,47 +18,6 @@ def get_project(project_id: int) -> Project | None:
 
 def get_customer(customer_id: int) -> Customer | None:
     return db.session.get(Customer, customer_id)
-
-
-from app.utils.remark_utils import normalize_remark_for_db
-
-
-def _normalize_optional_string(value) -> str | None:
-    if value is None:
-        return None
-    if isinstance(value, (list, dict)):
-        return normalize_remark_for_db(value)
-    cleaned = str(value).strip()
-    return cleaned if cleaned else None
-
-
-def _parse_date_val(val):
-    if val is None:
-        return None
-    if isinstance(val, date):
-        return val
-    if isinstance(val, datetime):
-        return val.date()
-    s = str(val).strip()
-    if not s:
-        return None
-    if "T" in s:
-        return datetime.fromisoformat(s.replace("Z", "+00:00")).date()
-    return date.fromisoformat(s)
-
-
-def _parse_decimal_val(val):
-    if val is None:
-        return None
-    if isinstance(val, (int, float, Decimal)):
-        return Decimal(str(val))
-    s = str(val).strip()
-    if not s:
-        return None
-    match = re.search(r"[-+]?(?:\d*\.\d+|\d+)", s)
-    if not match:
-        return None
-    return Decimal(match.group(0))
 
 
 def _replace_items(customer_quotation: CustomerQuotation, items: list[dict]) -> None:
@@ -98,8 +61,7 @@ def create_customer_quotation(*, data: dict) -> CustomerQuotation:
         quotation_no=_normalize_optional_string(q_num),
         quotation_date=q_date,
         quotation_value=q_val,
-        currency_unit=_normalize_optional_string(data.get("currency_unit")),
-        currency_symbol=_normalize_optional_string(data.get("currency_symbol")),
+        currency=normalize_currency(data.get("currency")),
         total_net_amount=total_net,
         quotation_validity=_normalize_optional_string(data.get("quotation_validity")),
         remark=_normalize_optional_string(data.get("remark") or data.get("remarks")),
@@ -171,10 +133,8 @@ def update_customer_quotation(
         customer_quotation.quotation_date = _parse_date_val(data["quotation_date"])
     if "quotation_value" in data:
         customer_quotation.quotation_value = _parse_decimal_val(data["quotation_value"])
-    if "currency_unit" in data:
-        customer_quotation.currency_unit = _normalize_optional_string(data["currency_unit"])
-    if "currency_symbol" in data:
-        customer_quotation.currency_symbol = _normalize_optional_string(data["currency_symbol"])
+    if "currency" in data:
+        customer_quotation.currency = normalize_currency(data["currency"])
     if "total_net_amount" in data:
         customer_quotation.total_net_amount = _parse_decimal_val(data["total_net_amount"])
     if "quotation_validity" in data:

@@ -64,8 +64,7 @@ class BidSubmissionCreateSchema(Schema):
     total_net_amount = fields.Decimal(required=False, allow_none=True, as_string=True, places=2)
     gst_amount = fields.Decimal(required=False, allow_none=True, as_string=True, places=2)
     total_gross_amount = fields.Decimal(required=False, allow_none=True, as_string=True, places=2)
-    currency_unit = fields.String(required=False, allow_none=True, validate=validate.Length(max=20))
-    currency_symbol = fields.String(required=False, allow_none=True, validate=validate.Length(max=20))
+    currency = fields.String(required=False, allow_none=True, validate=validate.Length(max=20))
     remarks = fields.Raw(required=False, allow_none=True)
     items = fields.List(
         fields.Nested(BidSubmissionItemCreateSchema),
@@ -95,8 +94,7 @@ class BidSubmissionUpdateSchema(Schema):
     total_net_amount = fields.Decimal(required=False, allow_none=True, as_string=True, places=2)
     gst_amount = fields.Decimal(required=False, allow_none=True, as_string=True, places=2)
     total_gross_amount = fields.Decimal(required=False, allow_none=True, as_string=True, places=2)
-    currency_unit = fields.String(required=False, allow_none=True, validate=validate.Length(max=20))
-    currency_symbol = fields.String(required=False, allow_none=True, validate=validate.Length(max=20))
+    currency = fields.String(required=False, allow_none=True, validate=validate.Length(max=20))
     remarks = fields.Raw(required=False, allow_none=True)
     items = fields.List(
         fields.Nested(BidSubmissionItemUpdateSchema),
@@ -150,8 +148,7 @@ class BidSubmissionResponseSchema(Schema):
     total_net_amount = fields.Decimal(as_string=True, places=2, allow_none=True)
     gst_amount = fields.Decimal(as_string=True, places=2, allow_none=True)
     total_gross_amount = fields.Decimal(as_string=True, places=2, allow_none=True)
-    currency_unit = fields.String(allow_none=True)
-    currency_symbol = fields.String(allow_none=True)
+    currency = fields.String(allow_none=True)
     remarks = fields.Raw(allow_none=True)
     created_at = fields.DateTime(required=True)
     updated_at = fields.DateTime(required=True)
@@ -187,8 +184,7 @@ class LatestBidSubmissionResponseSchema(Schema):
     delivery_terms = fields.String(allow_none=True)
     payment_terms = fields.String(allow_none=True)
     warranty_period = fields.String(allow_none=True)
-    currency_unit = fields.String(allow_none=True)
-    currency_symbol = fields.String(allow_none=True)
+    currency = fields.String(allow_none=True)
     items = fields.List(
         fields.Nested(LatestBidSubmissionItemResponseSchema),
         required=True,

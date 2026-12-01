@@ -1,6 +1,6 @@
-import json
+from decimal import Decimal
 
-from flask import current_app, jsonify, make_response, request
+from flask import current_app, jsonify, request
 from flask_jwt_extended import get_jwt_identity, jwt_required
 from flask_smorest import Blueprint
 from marshmallow import ValidationError
@@ -31,6 +31,12 @@ from app.services.supplier_order_confirmation_service import (
     list_supplier_order_confirmation_records,
     update_supplier_order_confirmation_transaction,
 )
+from app.utils.parsing_utils import format_decimal_str as _format_decimal_str
+from app.utils.payload_utils import (
+    error_response as _error,
+    extract_payload_and_files as _base_extract_payload_and_files,
+    resolve_project_supplier,
+)
 from app.utils.remark_utils import get_step_remarks_for_response
 
 order_confirmation_bp = Blueprint(
@@ -39,13 +45,6 @@ order_confirmation_bp = Blueprint(
     url_prefix="/api/v1/order-confirmations",
     description="Supplier Order Confirmation APIs",
 )
-
-
-def _error(code: str, message: str, status: int):
-    return make_response(
-        jsonify({"success": False, "error": {"code": code, "message": message}}),
-        status,
-    )
 
 
 def _order_confirmation_response(confirmation):
@@ -80,7 +79,7 @@ def _order_confirmation_response(confirmation):
         "payment_terms": confirmation.payment_terms,
         "total_amount": confirmation.total_amount,
         "total_net_amount": confirmation.total_net_amount,
-        "currency_unit": confirmation.currency_unit,
+        "currency": confirmation.currency,
         "remarks": get_step_remarks_for_response(
             project_id=confirmation.project_id,
             step_number=9,
@@ -94,6 +93,7 @@ def _order_confirmation_response(confirmation):
                 "id": item.id,
                 "sr_no": item.sr_no if item.sr_no is not None else (idx + 1),
                 "order_confirmation_id": item.supplier_order_confirmation_id,
+                "description": item.description,
                 "hsn_sac": item.hsn_sac,
                 "quantity": item.quantity,
                 "unit_price": item.unit_price,
@@ -119,20 +119,7 @@ def _order_confirmation_response(confirmation):
     }
 
 
-def _format_decimal_str(val, places=2):
-    if val is None:
-        return None
-    try:
-        from decimal import Decimal
-        d = Decimal(str(val).strip())
-        return f"{d:.{places}f}"
-    except Exception:
-        return str(val)
-
-
 def _latest_order_confirmation_response(confirmation):
-    from decimal import Decimal
-
     items_list = []
     calculated_total = Decimal("0.00")
     for idx, item in enumerate(confirmation.items, start=1):
@@ -152,6 +139,7 @@ def _latest_order_confirmation_response(confirmation):
 
         items_list.append({
             "sr_no": item.sr_no if item.sr_no is not None else idx,
+            "description": item.description,
             "unit_price": _format_decimal_str(price, places=2),
             "quantity": _format_decimal_str(qty, places=3) or "0.000",
             "hsn_sac": item.hsn_sac,
@@ -170,60 +158,14 @@ def _latest_order_confirmation_response(confirmation):
         "incoterms": confirmation.incoterms,
         "delivery_period": confirmation.delivery_period,
         "total_amount": _format_decimal_str(total_amt, places=2),
-        "currency_unit": confirmation.currency_unit,
+        "currency": confirmation.currency,
         "items": items_list,
     }
 
 
 def _extract_payload_and_files():
-    files = []
-    if request.files:
-        files = request.files.getlist("file") or request.files.getlist("files")
-        if not files:
-            files = list(request.files.values())
-
-    if request.is_json:
-        raw_payload = request.get_json(silent=True) or {}
-        if isinstance(raw_payload, dict) and "data" in raw_payload and isinstance(raw_payload["data"], str):
-            try:
-                raw_payload = json.loads(raw_payload["data"])
-            except Exception:
-                pass
-    else:
-        data_raw = request.form.get("data")
-        if data_raw:
-            try:
-                raw_payload = json.loads(data_raw)
-            except (json.JSONDecodeError, TypeError) as exc:
-                raise ValidationError(f"Invalid JSON in form data: {exc}")
-        else:
-            raw_payload = request.form.to_dict()
-
-    # Auto-resolve supplier_id if missing or link supplier to project
-    pid = raw_payload.get("project_id")
-    if pid:
-        try:
-            pid = int(pid)
-            from app.models import Project, Supplier
-            project = db.session.get(Project, pid)
-            if project:
-                if not raw_payload.get("supplier_id"):
-                    if project.supplier_id:
-                        raw_payload["supplier_id"] = project.supplier_id
-                    elif raw_payload.get("supplier_name"):
-                        s_name = str(raw_payload.get("supplier_name")).strip()
-                        sup = db.session.execute(
-                            db.select(Supplier).where(Supplier.name.ilike(s_name))
-                        ).scalars().first()
-                        if not sup:
-                            sup = Supplier(name=s_name)
-                            db.session.add(sup)
-                            db.session.flush()
-                        raw_payload["supplier_id"] = sup.id
-                        project.supplier_id = sup.id
-        except Exception:
-            pass
-
+    raw_payload, files = _base_extract_payload_and_files(include_all_files=True)
+    resolve_project_supplier(raw_payload, create_default=False)
     return raw_payload, files
 
 
@@ -544,5 +486,5 @@ def get_order_confirmation_by_id(order_confirmation_id: int):
     try:
         record = get_supplier_order_confirmation_record(order_confirmation_id)
         return jsonify(_order_confirmation_response(record)), 200
-    except SupplierOrderConfirmationNotFoundError as exc:
+    except OrderConfirmationNotFoundError as exc:
         return _error("SUPPLIER_ORDER_CONFIRMATION_NOT_FOUND", str(exc), 404)

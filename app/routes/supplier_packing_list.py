@@ -1,6 +1,4 @@
-import json
-
-from flask import current_app, jsonify, make_response, request
+from flask import current_app, jsonify, request
 from flask_jwt_extended import get_jwt_identity, jwt_required
 from flask_smorest import Blueprint
 from marshmallow import ValidationError
@@ -32,6 +30,12 @@ from app.services.supplier_packing_list_service import (
     list_supplier_packing_list_records,
     update_supplier_packing_list_transaction,
 )
+from app.utils.payload_utils import (
+    cleanup_uploaded_files as _cleanup_uploaded_files,
+    error_response as _error,
+    extract_payload_and_files as _base_extract_payload_and_files,
+    resolve_project_supplier,
+)
 from app.utils.remark_utils import get_step_remarks_for_response
 
 supplier_packing_list_bp = Blueprint(
@@ -40,13 +44,6 @@ supplier_packing_list_bp = Blueprint(
     url_prefix="/api/v1/supplier-packing-lists",
     description="Supplier Packing List APIs",
 )
-
-
-def _error(code: str, message: str, status: int):
-    return make_response(
-        jsonify({"success": False, "error": {"code": code, "message": message}}),
-        status,
-    )
 
 
 def _supplier_packing_list_response(packing_list):
@@ -140,67 +137,9 @@ def _latest_supplier_packing_list_response(packing_list):
 
 
 def _extract_payload_and_files():
-    files = []
-    if request.files:
-        files = request.files.getlist("file") or request.files.getlist("files")
-        if not files:
-            files = list(request.files.values())
-
-    if request.is_json:
-        raw_payload = request.get_json(silent=True) or {}
-        if isinstance(raw_payload, dict) and "data" in raw_payload and isinstance(raw_payload["data"], str):
-            try:
-                raw_payload = json.loads(raw_payload["data"])
-            except Exception:
-                pass
-    else:
-        data_raw = request.form.get("data")
-        if data_raw:
-            try:
-                raw_payload = json.loads(data_raw)
-            except (json.JSONDecodeError, TypeError) as exc:
-                raise ValidationError(f"Invalid JSON in form data: {exc}")
-        else:
-            raw_payload = request.form.to_dict()
-
-    # Auto-resolve supplier_id if missing or link supplier to project
-    pid = raw_payload.get("project_id")
-    if pid:
-        try:
-            pid = int(pid)
-            from app.models import Project, Supplier
-            project = db.session.get(Project, pid)
-            if project:
-                if not raw_payload.get("supplier_id"):
-                    if project.supplier_id:
-                        raw_payload["supplier_id"] = project.supplier_id
-                    elif raw_payload.get("supplier_name"):
-                        s_name = str(raw_payload.get("supplier_name")).strip()
-                        sup = db.session.execute(
-                            db.select(Supplier).where(Supplier.name.ilike(s_name))
-                        ).scalars().first()
-                        if not sup:
-                            sup = Supplier(name=s_name)
-                            db.session.add(sup)
-                            db.session.flush()
-                        raw_payload["supplier_id"] = sup.id
-                        project.supplier_id = sup.id
-        except Exception:
-            pass
-
+    raw_payload, files = _base_extract_payload_and_files(include_all_files=True)
+    resolve_project_supplier(raw_payload, create_default=False)
     return raw_payload, files
-
-
-def _cleanup_uploaded_files(storage_keys: list[str]) -> None:
-    storage = get_storage()
-    for storage_key in storage_keys:
-        try:
-            if storage.exists(storage_key):
-                storage.delete(storage_key)
-        except Exception:
-            current_app.logger.exception(
-                "Failed to cleanup attachment: %s", storage_key
-            )
 
 
 def _handle_create_supplier_packing_list():

@@ -39,38 +39,10 @@ def list_bills_of_entry(
     return list(db.session.execute(stmt).scalars().all())
 
 
-def _parse_date_val(val) -> date | None:
-    if val is None:
-        return None
-    if isinstance(val, date) and not isinstance(val, datetime):
-        return val
-    if isinstance(val, datetime):
-        return val.date()
-    s = str(val).strip()
-    if not s:
-        return None
-    for fmt in ("%d-%m-%Y", "%Y-%m-%d", "%d/%m/%Y", "%Y/%m/%d"):
-        try:
-            return datetime.strptime(s, fmt).date()
-        except ValueError:
-            pass
-    try:
-        if "T" in s:
-            return datetime.fromisoformat(s.replace("Z", "+00:00")).date()
-        return date.fromisoformat(s[:10])
-    except Exception:
-        return None
-
-
-def _parse_decimal_val(val) -> Decimal | None:
-    if val is None:
-        return None
-    if isinstance(val, Decimal):
-        return val
-    try:
-        return Decimal(str(val))
-    except Exception:
-        return None
+from app.utils.parsing_utils import (
+    parse_date_val as _parse_date_val,
+    parse_decimal_val as _parse_decimal_val,
+)
 
 
 def create_bill_of_entry(data: dict) -> BillOfEntry:

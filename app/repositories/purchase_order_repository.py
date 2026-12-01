@@ -1,11 +1,16 @@
-import re
-from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy.orm import selectinload
 
 from app.extensions.database import db
 from app.models import Customer, CustomerTender, Project, PurchaseOrder, PurchaseOrderItem
+from app.utils.parsing_utils import (
+    normalize_currency,
+    normalize_optional_string as _normalize_optional_string,
+    parse_date_val as _parse_date_val,
+    parse_decimal_val as _parse_decimal_val,
+)
+from app.utils.remark_utils import normalize_remark_for_db
 
 
 def get_project(project_id: int) -> Project | None:
@@ -18,54 +23,6 @@ def get_customer(customer_id: int) -> Customer | None:
 
 def get_customer_tender(tender_id: int) -> CustomerTender | None:
     return db.session.get(CustomerTender, tender_id)
-
-
-from app.utils.remark_utils import normalize_remark_for_db
-
-
-def _normalize_optional_string(value) -> str | None:
-    if value is None:
-        return None
-    if isinstance(value, (list, dict)):
-        return normalize_remark_for_db(value)
-    cleaned = str(value).strip()
-    return cleaned if cleaned else None
-
-
-def _parse_date_val(val) -> date | None:
-    if val is None or val == "":
-        return None
-    if isinstance(val, date) and not isinstance(val, datetime):
-        return val
-    if isinstance(val, datetime):
-        return val.date()
-    s = str(val).strip()
-    if not s:
-        return None
-    try:
-        from app.utils.date_utils import parse_date_input
-        return parse_date_input(s)
-    except Exception:
-        try:
-            if "T" in s:
-                return datetime.fromisoformat(s.replace("Z", "+00:00")).date()
-            return date.fromisoformat(s)
-        except Exception:
-            return None
-
-
-def _parse_decimal_val(val) -> Decimal | None:
-    if val is None:
-        return None
-    if isinstance(val, (int, float, Decimal)):
-        return Decimal(str(val))
-    s = str(val).strip()
-    if not s:
-        return None
-    match = re.search(r"[-+]?(?:\d*\.\d+|\d+)", s)
-    if not match:
-        return None
-    return Decimal(match.group(0))
 
 
 def _replace_items(purchase_order: PurchaseOrder, items: list[dict]) -> None:
@@ -92,7 +49,7 @@ def _replace_items(purchase_order: PurchaseOrder, items: list[dict]) -> None:
             quantity=qty,
             unit_price=unit_price,
             total_price=total_price,
-            currency=_normalize_optional_string(item.get("currency")),
+            currency=normalize_currency(item.get("currency")),
             unit=unit_str,
             delivery_date=item_delivery_date,
         )
@@ -150,8 +107,7 @@ def create_purchase_order(*, data: dict) -> PurchaseOrder:
         gst_amount=gst_amt_val,
         total_net_amount=net_amt_val,
         total_gross_amount=gross_amt_val,
-        currency_unit=_normalize_optional_string(data.get("currency_unit")),
-        currency_symbol=_normalize_optional_string(data.get("currency_symbol")),
+        currency=normalize_currency(data.get("currency")),
         remark=normalize_remark_for_db(
             data.get("remark") if data.get("remark") is not None else data.get("remarks")
         ),
@@ -249,10 +205,8 @@ def update_purchase_order(
 
     if "gst_rate_pct" in data:
         purchase_order.gst_rate_pct = _parse_decimal_val(data["gst_rate_pct"])
-    if "currency_unit" in data:
-        purchase_order.currency_unit = _normalize_optional_string(data["currency_unit"])
-    if "currency_symbol" in data:
-        purchase_order.currency_symbol = _normalize_optional_string(data["currency_symbol"])
+    if "currency" in data:
+        purchase_order.currency = normalize_currency(data["currency"])
 
     if "items" in data and data["items"] is not None:
         _replace_items(purchase_order, data["items"])

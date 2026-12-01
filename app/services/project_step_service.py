@@ -35,7 +35,7 @@ STEP_DEFINITIONS = {
             "quotation_no",
             "quotation_value",
             "quotation_date",
-            "currency_unit",
+            "currency",
             "quotation_validity",
             "incoterms",
             "payment_terms",
@@ -1336,9 +1336,6 @@ def sync_supplier_quotation_step(project_id: int) -> ProjectStep | None:
     if not supplier_name and getattr(supplier_quotation, "project", None) and getattr(supplier_quotation.project, "supplier", None):
         supplier_name = getattr(supplier_quotation.project.supplier, "supplier_name", None) or getattr(supplier_quotation.project.supplier, "name", None)
 
-    currency = getattr(supplier_quotation, "currency", None) or supplier_quotation.currency_unit
-    currency_symbol = getattr(supplier_quotation, "currency_symbol", None) or (supplier_quotation.currency_unit if supplier_quotation.currency_unit in ("₹", "$", "€", "£") else ("₹" if currency == "INR" else None))
-
     items_data = [
         {
             "id": item.id,
@@ -1363,8 +1360,7 @@ def sync_supplier_quotation_step(project_id: int) -> ProjectStep | None:
         "total_gross_amount": str(supplier_quotation.total_gross_amount) if supplier_quotation.total_gross_amount is not None else val_str,
         "total_amount": str(supplier_quotation.total_amount) if supplier_quotation.total_amount is not None else val_str,
         "quotation_date": q_date,
-        "currency_unit": supplier_quotation.currency_unit or currency,
-        "currency_symbol": currency_symbol,
+        "currency": supplier_quotation.currency,
         "quotation_validity": supplier_quotation.quotation_validity,
         "incoterms": supplier_quotation.incoterms,
         "payment_terms": supplier_quotation.payment_terms,
@@ -1507,8 +1503,7 @@ def sync_customer_quotation_step(project_id: int) -> ProjectStep | None:
         "quotation_no": customer_quotation.quotation_no,
         "quotation_value": val_str,
         "quotation_date": q_date,
-        "currency_unit": customer_quotation.currency_unit,
-        "currency_symbol": customer_quotation.currency_symbol,
+        "currency": customer_quotation.currency,
         "total_net_amount": (
             str(customer_quotation.total_net_amount)
             if customer_quotation.total_net_amount is not None
@@ -1629,6 +1624,7 @@ def sync_bid_submission_step(project_id: int):
         "total_no_corrigendum_issued": bid_submission.total_no_corrigendum_issued,
         "bid_submission_date": sub_date,
         "tender_title": bid_submission.tender_title,
+        "currency": bid_submission.currency,
         "remarks": bid_submission.remark,
     }
 
@@ -1702,6 +1698,7 @@ def sync_purchase_order_step(project_id: int):
         "gst_amount": str(purchase_order.gst_amount) if purchase_order.gst_amount is not None else None,
         "total_net_amount": str(purchase_order.total_net_amount) if purchase_order.total_net_amount is not None else None,
         "total_gross_amount": str(purchase_order.total_gross_amount) if purchase_order.total_gross_amount is not None else None,
+        "currency": purchase_order.currency,
         "remarks": purchase_order.remark,
     }
 
@@ -1749,6 +1746,7 @@ def sync_supplier_order_confirmation_step(project_id: int):
         "email": order_confirmation.email,
         "payment_terms": order_confirmation.payment_terms,
         "warranty_period": order_confirmation.warranty_period,
+        "currency": order_confirmation.currency,
         "remarks": order_confirmation.remark,
     }
 

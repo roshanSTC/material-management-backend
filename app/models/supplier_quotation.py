@@ -45,16 +45,6 @@ class SupplierQuotation(db.Model):
         nullable=False,
     )
 
-    currency_unit = db.Column(
-        db.String(20),
-        nullable=True,
-    )
-
-    currency_symbol = db.Column(
-        db.String(20),
-        nullable=True,
-    )
-
     currency = db.Column(
         db.String(20),
         nullable=True,

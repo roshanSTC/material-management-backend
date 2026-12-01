@@ -1,7 +1,6 @@
-import json
 from datetime import date, datetime
 
-from flask import current_app, jsonify, make_response, request, send_file
+from flask import current_app, jsonify, request, send_file
 from flask_jwt_extended import get_jwt_identity, jwt_required
 from flask_smorest import Blueprint
 from marshmallow import ValidationError
@@ -37,6 +36,11 @@ from app.services.customer_tender_service import (
     update_customer_tender_transaction,
 )
 from app.services.storage.factory import get_storage
+from app.utils.payload_utils import (
+    error_response as _error,
+    extract_payload_and_files as _base_extract_payload_and_files,
+    resolve_project_customer,
+)
 from app.utils.remark_utils import get_step_remarks_for_response
 
 customer_tender_bp = Blueprint(
@@ -66,15 +70,6 @@ pac_bp = Blueprint(
     url_prefix="/api/v1/pac",
     description="PAC APIs",
 )
-
-
-
-
-def _error(code: str, message: str, status: int):
-    return make_response(
-        jsonify({"success": False, "error": {"code": code, "message": message}}),
-        status,
-    )
 
 
 def _customer_tender_response(customer_tender):
@@ -192,51 +187,8 @@ def _latest_customer_tender_response(customer_tender):
 
 
 def _extract_payload_and_files():
-    files = []
-    if request.files:
-        files = request.files.getlist("file") or request.files.getlist("files")
-        if not files:
-            files = list(request.files.values())
-
-    if request.is_json:
-        raw_payload = request.get_json(silent=True) or {}
-    else:
-        data_raw = request.form.get("data")
-        if data_raw:
-            try:
-                raw_payload = json.loads(data_raw)
-            except (json.JSONDecodeError, TypeError) as exc:
-                raise ValidationError(f"Invalid JSON in form data: {exc}")
-        else:
-            raw_payload = request.form.to_dict()
-
-    # Auto-resolve customer_id if missing or link customer to project
-    pid = raw_payload.get("project_id")
-    if pid:
-        try:
-            pid = int(pid)
-            from app.models import Customer, Project
-            project = db.session.get(Project, pid)
-            if project:
-                if not raw_payload.get("customer_id"):
-                    if project.customer_id:
-                        raw_payload["customer_id"] = project.customer_id
-                    else:
-                        c_name = raw_payload.get("customer_name") or "Default Customer"
-                        cust = Customer.query.filter_by(name=c_name).first()
-                        if not cust:
-                            cust = Customer(name=c_name)
-                            db.session.add(cust)
-                            db.session.flush()
-                        raw_payload["customer_id"] = cust.id
-                        project.customer_id = cust.id
-                        db.session.flush()
-                elif not project.customer_id:
-                    project.customer_id = raw_payload["customer_id"]
-                    db.session.flush()
-        except Exception:
-            pass
-
+    raw_payload, files = _base_extract_payload_and_files(include_all_files=True)
+    resolve_project_customer(raw_payload, create_default=True)
     return raw_payload, files
 
 

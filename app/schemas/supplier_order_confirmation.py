@@ -10,6 +10,7 @@ class SupplierOrderConfirmationItemCreateSchema(Schema):
         unknown = EXCLUDE
 
     sr_no = FlexibleInt(required=False, allow_none=True)
+    description = fields.String(required=False, allow_none=True, validate=validate.Length(max=500))
     hsn_sac = fields.String(required=False, allow_none=True, validate=validate.Length(max=50))
     quantity = fields.Decimal(
         required=True,
@@ -27,6 +28,7 @@ class SupplierOrderConfirmationItemUpdateSchema(Schema):
 
     id = fields.Integer(required=False, allow_none=True)
     sr_no = FlexibleInt(required=False, allow_none=True)
+    description = fields.String(required=False, allow_none=True, validate=validate.Length(max=500))
     hsn_sac = fields.String(required=False, allow_none=True, validate=validate.Length(max=50))
     quantity = fields.Decimal(
         required=False,
@@ -56,7 +58,7 @@ class SupplierOrderConfirmationCreateSchema(Schema):
     warranty_period = fields.String(required=False, allow_none=True, validate=validate.Length(max=100))
     total_amount = fields.Decimal(required=False, allow_none=True, as_string=True, places=2)
     total_net_amount = fields.Decimal(required=False, allow_none=True, as_string=True, places=2)
-    currency_unit = fields.String(required=False, allow_none=True, validate=validate.Length(max=50))
+    currency = fields.String(required=False, allow_none=True, validate=validate.Length(max=20))
     remarks = fields.Raw(required=False, allow_none=True)
     items = fields.List(
         fields.Nested(SupplierOrderConfirmationItemCreateSchema),
@@ -82,7 +84,7 @@ class SupplierOrderConfirmationUpdateSchema(Schema):
     warranty_period = fields.String(required=False, allow_none=True)
     total_amount = fields.Decimal(required=False, allow_none=True, as_string=True, places=2)
     total_net_amount = fields.Decimal(required=False, allow_none=True, as_string=True, places=2)
-    currency_unit = fields.String(required=False, allow_none=True)
+    currency = fields.String(required=False, allow_none=True, validate=validate.Length(max=20))
     remarks = fields.Raw(required=False, allow_none=True)
     items = fields.List(
         fields.Nested(SupplierOrderConfirmationItemUpdateSchema),
@@ -105,6 +107,7 @@ class SupplierOrderConfirmationItemResponseSchema(Schema):
     id = fields.Integer(required=True)
     sr_no = fields.Integer(allow_none=True)
     order_confirmation_id = fields.Integer(required=True)
+    description = fields.String(allow_none=True)
     hsn_sac = fields.String(allow_none=True)
     quantity = fields.Decimal(as_string=True, places=3, required=True)
     unit_price = fields.Decimal(as_string=True, places=2, required=True)
@@ -130,7 +133,7 @@ class SupplierOrderConfirmationResponseSchema(Schema):
     warranty_period = fields.String(allow_none=True)
     total_amount = fields.Decimal(as_string=True, places=2, allow_none=True)
     total_net_amount = fields.Decimal(as_string=True, places=2, allow_none=True)
-    currency_unit = fields.String(allow_none=True)
+    currency = fields.String(allow_none=True)
     remarks = fields.Raw(allow_none=True)
     created_at = fields.DateTime(required=True)
     updated_at = fields.DateTime(required=True)
@@ -153,6 +156,7 @@ class LatestSupplierOrderConfirmationItemResponseSchema(Schema):
         unknown = EXCLUDE
 
     sr_no = fields.Integer(allow_none=True)
+    description = fields.String(allow_none=True)
     hsn_sac = fields.String(allow_none=True)
     unit_price = fields.Decimal(as_string=True, places=2, required=True)
     quantity = fields.Decimal(as_string=True, places=3, required=True)
@@ -168,7 +172,7 @@ class LatestSupplierOrderConfirmationResponseSchema(Schema):
     incoterms = fields.String(allow_none=True)
     delivery_period = fields.String(allow_none=True)
     total_amount = fields.Decimal(as_string=True, places=2, allow_none=True)
-    currency_unit = fields.String(allow_none=True)
+    currency = fields.String(allow_none=True)
     items = fields.List(
         fields.Nested(LatestSupplierOrderConfirmationItemResponseSchema),
         required=True,

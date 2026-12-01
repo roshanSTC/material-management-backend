@@ -418,11 +418,8 @@ def parse_supplier_quotation_excel(
         final_total_net = 0
 
     # Currency resolution
-    currency_unit = detected_currency or meta.get("currency") or "USD"
-    currency_unit = str(currency_unit).strip().upper()
-    currency_symbol = (
-        detected_symbol or CURRENCY_MAP.get(currency_unit, "$")
-    )
+    currency = detected_currency or meta.get("currency") or "USD"
+    currency = str(currency).strip().upper()
 
     # Quotation Number
     q_num = (
@@ -488,8 +485,7 @@ def parse_supplier_quotation_excel(
     return {
         "quotation_no": str(q_num).strip(),
         "quotation_date": q_date,
-        "currency_unit": currency_unit,
-        "currency_symbol": currency_symbol,
+        "currency": currency,
         "quotation_value": quotation_value_str,
         "total_net_amount": final_total_net,
         "quotation_validity": validity,

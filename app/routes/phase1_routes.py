@@ -1,12 +1,15 @@
-import json
 from datetime import datetime
 
-from flask import current_app, jsonify, make_response, request
+from flask import current_app, jsonify, request
 from flask_jwt_extended import get_jwt_identity, jwt_required
 from flask_smorest import Blueprint
 from marshmallow import ValidationError
 
 from app.extensions.database import db
+from app.utils.payload_utils import (
+    error_response as _error,
+    extract_payload_and_files as _base_extract_payload_and_files,
+)
 from app.models import (
     ConsultancyInvoice,
     Corrigendum,
@@ -142,38 +145,11 @@ PHASE1_BLUEPRINTS = [
 # =========================================================================
 # HELPER FUNCTIONS
 # =========================================================================
-def _error(code: str, message: str, status: int):
-    return make_response(
-        jsonify({"success": False, "error": {"code": code, "message": message}}),
-        status,
-    )
-
-
 def _extract_payload_and_files():
-    content_type = request.content_type or ""
-    files = []
-    raw_payload = {}
-
-    if "multipart/form-data" in content_type:
-        data_raw = request.form.get("data")
-        if data_raw:
-            try:
-                raw_payload = json.loads(data_raw)
-            except (json.JSONDecodeError, TypeError) as exc:
-                raise ValidationError(f"Invalid JSON in form data: {exc}")
-        else:
-            raw_payload = request.form.to_dict()
-
-        for key in ("file", "files", "attachments", "upload_bid_document", "upload_tender_document"):
-            if key in request.files:
-                files.extend(request.files.getlist(key))
-        for k in request.files:
-            if k not in ("file", "files", "attachments", "upload_bid_document", "upload_tender_document"):
-                files.extend(request.files.getlist(k))
-    else:
-        raw_payload = request.get_json(silent=True) or {}
-
-    return raw_payload, files
+    return _base_extract_payload_and_files(
+        file_keys=("file", "files", "attachments", "upload_bid_document", "upload_tender_document"),
+        include_all_files=True,
+    )
 
 
 def _get_user_id():
@@ -1155,8 +1131,7 @@ def _serialize_nac(rec):
         "nac_no": rec.nac_no,
         "nac_date": rec.nac_date.isoformat() if rec.nac_date else None,
         "nac_title": rec.nac_title,
-        "currency_unit": rec.currency_unit,
-        "currency_symbol": rec.currency_symbol,
+        "currency": rec.currency,
         "remark": rec.remark,
         "remarks": get_step_remarks_for_response(rec.project_id, 5, fallback_raw=rec.remark, entity_id=rec.id),
         "items": [

@@ -70,8 +70,7 @@ class PurchaseOrderCreateSchema(Schema):
     gst_amount = fields.Decimal(required=False, allow_none=True, as_string=True, places=2)
     total_net_amount = fields.Decimal(required=False, allow_none=True, as_string=True, places=2)
     total_gross_amount = fields.Decimal(required=False, allow_none=True, as_string=True, places=2)
-    currency_unit = fields.String(required=False, allow_none=True, validate=validate.Length(max=20))
-    currency_symbol = fields.String(required=False, allow_none=True, validate=validate.Length(max=20))
+    currency = fields.String(required=False, allow_none=True, validate=validate.Length(max=20))
     remarks = fields.Raw(required=False, allow_none=True)
     items = fields.List(
         fields.Nested(PurchaseOrderItemCreateSchema),
@@ -103,8 +102,7 @@ class PurchaseOrderUpdateSchema(Schema):
     gst_amount = fields.Decimal(required=False, allow_none=True, as_string=True, places=2)
     total_net_amount = fields.Decimal(required=False, allow_none=True, as_string=True, places=2)
     total_gross_amount = fields.Decimal(required=False, allow_none=True, as_string=True, places=2)
-    currency_unit = fields.String(required=False, allow_none=True, validate=validate.Length(max=20))
-    currency_symbol = fields.String(required=False, allow_none=True, validate=validate.Length(max=20))
+    currency = fields.String(required=False, allow_none=True, validate=validate.Length(max=20))
     remarks = fields.Raw(required=False, allow_none=True)
     items = fields.List(
         fields.Nested(PurchaseOrderItemUpdateSchema),
@@ -169,8 +167,7 @@ class PurchaseOrderResponseSchema(Schema):
     gst_amount = fields.Decimal(as_string=True, places=2, allow_none=True)
     total_net_amount = fields.Decimal(as_string=True, places=2, allow_none=True)
     total_gross_amount = fields.Decimal(as_string=True, places=2, allow_none=True)
-    currency_unit = fields.String(allow_none=True)
-    currency_symbol = fields.String(allow_none=True)
+    currency = fields.String(allow_none=True)
     remarks = fields.Raw(allow_none=True)
     created_at = fields.DateTime(required=True)
     updated_at = fields.DateTime(required=True)
@@ -203,6 +200,5 @@ class LatestPurchaseOrderResponseSchema(Schema):
     gst_amount = fields.Decimal(as_string=True, places=2, allow_none=True)
     total_net_amount = fields.Decimal(as_string=True, places=2, allow_none=True)
     total_gross_amount = fields.Decimal(as_string=True, places=2, allow_none=True)
-    currency_unit = fields.String(allow_none=True)
-    currency_symbol = fields.String(allow_none=True)
+    currency = fields.String(allow_none=True)
     items = fields.List(fields.Nested(LatestPurchaseOrderItemResponseSchema), required=True)

@@ -45,19 +45,7 @@ def list_import_logistics(
     return list(db.session.execute(stmt).scalars().all())
 
 
-def _parse_date_val(val) -> date | None:
-    if val is None:
-        return None
-    if isinstance(val, date) and not isinstance(val, datetime):
-        return val
-    if isinstance(val, datetime):
-        return val.date()
-    s = str(val).strip()
-    if not s:
-        return None
-    if "T" in s:
-        return datetime.fromisoformat(s.replace("Z", "+00:00")).date()
-    return date.fromisoformat(s[:10])
+from app.utils.parsing_utils import parse_date_val as _parse_date_val
 
 
 def create_import_logistics(data: dict) -> ImportLogistics:

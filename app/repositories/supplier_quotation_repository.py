@@ -2,6 +2,7 @@ from sqlalchemy.orm import selectinload
 
 from app.extensions.database import db
 from app.models import Project, Supplier, SupplierQuotation, SupplierQuotationItem
+from app.utils.parsing_utils import normalize_currency, normalize_optional_string
 
 
 def get_project(project_id: int) -> Project | None:
@@ -13,9 +14,6 @@ def get_supplier(supplier_id: int) -> Supplier | None:
 
 
 def create_supplier_quotation(*, data: dict) -> SupplierQuotation:
-    currency_unit = data.get("currency_unit") or data.get("value_symbol") or data.get("currency")
-    currency = data.get("currency") or currency_unit
-    currency_symbol = data.get("currency_symbol") or (currency_unit if currency_unit in ("₹", "$", "€", "£") else ("₹" if currency == "INR" else None))
     total_net_amount = data.get("total_net_amount") if data.get("total_net_amount") is not None else data.get("quotation_value")
     total_gross_amount = data.get("total_gross_amount") if data.get("total_gross_amount") is not None else data.get("quotation_value")
     total_amount = data.get("total_amount") if data.get("total_amount") is not None else (total_gross_amount or total_net_amount)
@@ -23,23 +21,21 @@ def create_supplier_quotation(*, data: dict) -> SupplierQuotation:
     supplier_quotation = SupplierQuotation(
         project_id=data["project_id"],
         supplier_id=data.get("supplier_id"),
-        supplier_name=_normalize_optional_string(data.get("supplier_name")),
+        supplier_name=normalize_optional_string(data.get("supplier_name")),
         quotation_no=data["quotation_no"].strip(),
         quotation_date=data["quotation_date"],
         quotation_value=data["quotation_value"],
-        currency_unit=_normalize_optional_string(currency_unit),
-        currency_symbol=_normalize_optional_string(currency_symbol),
-        currency=_normalize_optional_string(currency),
+        currency=normalize_currency(data.get("currency")),
         total_net_amount=total_net_amount,
         total_gross_amount=total_gross_amount,
         total_amount=total_amount,
-        status=_normalize_optional_string(data.get("status")) or "completed",
-        quotation_validity=_normalize_optional_string(data.get("quotation_validity")),
-        incoterms=_normalize_optional_string(data.get("incoterms")),
-        payment_terms=_normalize_optional_string(data.get("payment_terms")),
-        delivery_period=_normalize_optional_string(data.get("delivery_period")),
-        warranty_period=_normalize_optional_string(data.get("warranty_period")),
-        remark=_normalize_optional_string(data.get("remark")),
+        status=normalize_optional_string(data.get("status")) or "completed",
+        quotation_validity=normalize_optional_string(data.get("quotation_validity")),
+        incoterms=normalize_optional_string(data.get("incoterms")),
+        payment_terms=normalize_optional_string(data.get("payment_terms")),
+        delivery_period=normalize_optional_string(data.get("delivery_period")),
+        warranty_period=normalize_optional_string(data.get("warranty_period")),
+        remark=normalize_optional_string(data.get("remark")),
     )
     _replace_items(supplier_quotation, data["items"])
     db.session.add(supplier_quotation)
@@ -94,9 +90,6 @@ def update_supplier_quotation(
     string_fields = {
         "quotation_no",
         "supplier_name",
-        "currency_unit",
-        "currency_symbol",
-        "currency",
         "status",
         "quotation_validity",
         "incoterms",
@@ -124,8 +117,11 @@ def update_supplier_quotation(
             setattr(
                 supplier_quotation,
                 field,
-                _normalize_optional_string(data[field]),
+                normalize_optional_string(data[field]),
             )
+
+    if "currency" in data:
+        supplier_quotation.currency = normalize_currency(data["currency"])
 
     if "items" in data:
         _replace_items(supplier_quotation, data["items"])
@@ -144,7 +140,7 @@ def _replace_items(
         total_amount = item_data.get("total_amount")
         sr_no = item_data.get("sr_no") if item_data.get("sr_no") is not None else (idx + 1)
         description = str(item_data["description"]).strip()
-        hsn_sac = _normalize_optional_string(item_data.get("hsn_sac"))
+        hsn_sac = normalize_optional_string(item_data.get("hsn_sac"))
         if total_amount is None and unit_price is not None and quantity is not None:
             try:
                 total_amount = quantity * unit_price
@@ -161,17 +157,3 @@ def _replace_items(
                 hsn_sac=hsn_sac,
             )
         )
-
-
-from app.utils.remark_utils import normalize_remark_for_db
-
-
-def _normalize_optional_string(value) -> str | None:
-    if value is None:
-        return None
-    if isinstance(value, (list, dict)):
-        return normalize_remark_for_db(value)
-    if isinstance(value, str):
-        value = value.strip()
-        return value or None
-    return str(value)

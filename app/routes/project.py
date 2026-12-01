@@ -1087,6 +1087,8 @@ def _project_summary_response(project):
             total_value = float(po.total_gross_amount)
         elif po.total_net_amount is not None:
             total_value = float(po.total_net_amount)
+        if po.currency:
+            currency = po.currency
 
     # Priority 2: Tender Document (Bid Submission)
     if total_value is None:
@@ -1111,6 +1113,8 @@ def _project_summary_response(project):
                             total_value = net_sum
                     else:
                         total_value = net_sum
+            if bid and bid.currency:
+                currency = bid.currency
         except Exception as exc:
             db.session.rollback()
             current_app.logger.warning("Failed to fetch bid for project %s: %s", project.id, exc)
@@ -1128,8 +1132,8 @@ def _project_summary_response(project):
                     total_value = float(cq.total_net_amount)
                 elif cq.quotation_value is not None:
                     total_value = float(cq.quotation_value)
-                if cq.currency_unit:
-                    currency = cq.currency_unit
+                if cq.currency:
+                    currency = cq.currency
         except Exception as exc:
             db.session.rollback()
             current_app.logger.warning("Failed to fetch cq for project %s: %s", project.id, exc)

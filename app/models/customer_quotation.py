@@ -45,12 +45,7 @@ class CustomerQuotation(db.Model):
         nullable=False,
     )
 
-    currency_unit = db.Column(
-        db.String(20),
-        nullable=True,
-    )
-
-    currency_symbol = db.Column(
+    currency = db.Column(
         db.String(20),
         nullable=True,
     )

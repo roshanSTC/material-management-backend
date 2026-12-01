@@ -1,8 +1,7 @@
-import json
-
-from flask import current_app, jsonify, make_response, request
+from flask import current_app, jsonify, request
 from flask_jwt_extended import get_jwt_identity, jwt_required
 from flask_smorest import Blueprint
+from marshmallow import ValidationError
 
 from app.extensions.database import db
 from app.schemas.supplier_quotation import (
@@ -33,6 +32,13 @@ from app.services.supplier_quotation_service import (
     update_supplier_quotation_transaction,
 )
 from app.services.excel_parser_service import parse_supplier_quotation_excel
+from app.utils.parsing_utils import format_decimal_str as _format_decimal_str
+from app.utils.payload_utils import (
+    cleanup_uploaded_files as _cleanup_uploaded_files,
+    error_response as _error,
+    extract_payload_and_files,
+    resolve_project_supplier,
+)
 from app.utils.remark_utils import get_step_remarks_for_response
 
 
@@ -55,9 +61,6 @@ def _supplier_quotation_response(supplier_quotation):
         supplier_name = getattr(supplier_quotation.supplier, "supplier_name", None) or getattr(supplier_quotation.supplier, "name", None)
     if not supplier_name and getattr(supplier_quotation, "project", None) and getattr(supplier_quotation.project, "supplier", None):
         supplier_name = getattr(supplier_quotation.project.supplier, "supplier_name", None) or getattr(supplier_quotation.project.supplier, "name", None)
-
-    currency = getattr(supplier_quotation, "currency", None) or supplier_quotation.currency_unit
-    currency_symbol = getattr(supplier_quotation, "currency_symbol", None) or (supplier_quotation.currency_unit if supplier_quotation.currency_unit in ("₹", "$", "€", "£") else ("₹" if currency == "INR" else None))
 
     total_net_amount = getattr(supplier_quotation, "total_net_amount", None)
     if total_net_amount is None:
@@ -84,9 +87,7 @@ def _supplier_quotation_response(supplier_quotation):
         "total_net_amount": total_net_amount,
         "total_gross_amount": total_gross_amount,
         "total_amount": total_amount,
-        "currency": currency,
-        "currency_unit": supplier_quotation.currency_unit or currency,
-        "currency_symbol": currency_symbol,
+        "currency": supplier_quotation.currency,
         "quotation_validity": supplier_quotation.quotation_validity,
         "incoterms": supplier_quotation.incoterms,
         "payment_terms": supplier_quotation.payment_terms,
@@ -175,17 +176,6 @@ def _sync_step(project_id: int, form_code: str, status: str, data_dict: dict):
         current_app.logger.warning(f"Failed to sync step {form_code} for project {project_id}: {exc}")
 
 
-def _format_decimal_str(val, places=2):
-    if val is None:
-        return None
-    try:
-        from decimal import Decimal
-        d = Decimal(str(val).strip())
-        return f"{d:.{places}f}"
-    except Exception:
-        return str(val)
-
-
 def _latest_supplier_quotation_response(sq):
     items_list = []
     for idx, item in enumerate(sq.items, start=1):
@@ -208,9 +198,6 @@ def _latest_supplier_quotation_response(sq):
             "total_amount": _format_decimal_str(tot_amt, places=2),
         })
 
-    currency = getattr(sq, "currency", None) or sq.currency_unit
-    currency_symbol = getattr(sq, "currency_symbol", None) or (sq.currency_unit if sq.currency_unit in ("₹", "$", "€", "£") else ("₹" if currency == "INR" else None))
-
     total_net = getattr(sq, "total_net_amount", None)
     if total_net is None:
         total_net = sq.quotation_value
@@ -230,8 +217,7 @@ def _latest_supplier_quotation_response(sq):
         "total_net_amount": _format_decimal_str(total_net, places=2),
         "total_gross_amount": _format_decimal_str(total_gross, places=2),
         "total_amount": _format_decimal_str(total_amt, places=2),
-        "currency_unit": sq.currency_unit or currency,
-        "currency_symbol": currency_symbol,
+        "currency": sq.currency,
         "quotation_validity": sq.quotation_validity,
         "incoterms": sq.incoterms,
         "payment_terms": sq.payment_terms,
@@ -273,69 +259,18 @@ def _handle_get_latest_supplier_quotation(args=None):
 
 
 def _parse_form_data(schema):
-    if request.is_json:
-        data = request.get_json(silent=True) or {}
-    else:
-        data_raw = request.form.get("data")
-        if not data_raw:
-            data = request.form.to_dict()
-        else:
-            try:
-                data = json.loads(data_raw)
-            except json.JSONDecodeError:
-                return None, _error("INVALID_DATA", "data must contain valid JSON.", 422)
+    try:
+        data, _ = extract_payload_and_files()
+    except ValidationError:
+        return None, _error("INVALID_DATA", "data must contain valid JSON.", 422)
 
-    # Auto-resolve supplier_id if missing or link supplier to project
-    pid = data.get("project_id")
-    if pid:
-        try:
-            pid = int(pid)
-            from app.models import Project, Supplier
-            project = db.session.get(Project, pid)
-            if project:
-                if not data.get("supplier_id"):
-                    if project.supplier_id:
-                        data["supplier_id"] = project.supplier_id
-                    else:
-                        s_name = data.get("supplier_name") or "Default Supplier"
-                        supp = Supplier.query.filter_by(name=s_name).first()
-                        if not supp:
-                            supp = Supplier(name=s_name)
-                            db.session.add(supp)
-                            db.session.flush()
-                        data["supplier_id"] = supp.id
-                        project.supplier_id = supp.id
-                        db.session.flush()
-                elif not project.supplier_id:
-                    project.supplier_id = data["supplier_id"]
-                    db.session.flush()
-        except Exception:
-            pass
+    resolve_project_supplier(data, create_default=True)
 
     try:
         return schema.load(data), None
     except Exception as exc:
         err_msg = getattr(exc, "messages", None) if hasattr(exc, "messages") else str(exc)
         return None, _error("VALIDATION_ERROR", err_msg, 422)
-
-
-def _error(code: str, message: str, status: int):
-    return make_response(
-        jsonify({"success": False, "error": {"code": code, "message": message}}),
-        status,
-    )
-
-
-def _cleanup_uploaded_files(storage_keys: list[str]) -> None:
-    storage = get_storage()
-    for storage_key in storage_keys:
-        try:
-            if storage.exists(storage_key):
-                storage.delete(storage_key)
-        except Exception:
-            current_app.logger.exception(
-                "Failed to cleanup attachment: %s", storage_key
-            )
 
 
 def _attach_files(
@@ -385,7 +320,7 @@ def _positive_query_int(name: str):
                     "properties": {
                         "data": {
                             "type": "string",
-                            "example": ('{"project_id":1,"supplier_id":1,"quotation_no":"SQ-2026-00891","quotation_date":"2026-09-02","currency_unit":"USD","quotation_value":"15000.00","quotation_validity":"60 Days","incoterms":"FOB","payment_terms":"50% Advance, 50% against Delivery","delivery_period":"5 Weeks","remark":"Prices include standard 1-year operational warranty.","items":[{"description":"High-Pressure Hydraulic Valve","hsn_sac":"84818090","quantity":10,"unit_price":100,"total_amount":1000},{"description":"Stainless Steel Connecting Pipe","hsn_sac":"73044100","quantity":50,"unit_price":2,"total_amount":100}]}'),
+                            "example": ('{"project_id":1,"supplier_id":1,"quotation_no":"SQ-2026-00891","quotation_date":"2026-09-02","currency":"USD","quotation_value":"15000.00","quotation_validity":"60 Days","incoterms":"FOB","payment_terms":"50% Advance, 50% against Delivery","delivery_period":"5 Weeks","remark":"Prices include standard 1-year operational warranty.","items":[{"description":"High-Pressure Hydraulic Valve","hsn_sac":"84818090","quantity":10,"unit_price":100,"total_amount":1000},{"description":"Stainless Steel Connecting Pipe","hsn_sac":"73044100","quantity":50,"unit_price":2,"total_amount":100}]}'),
                         },
                         "file": {
                             "type": "array",
@@ -501,7 +436,7 @@ def list_all(args=None):
                     "properties": {
                         "data": {
                             "type": "string",
-                            "example": ('{"project_id":1,"supplier_id":1,"quotation_no":"SQ-2026-00891","quotation_date":"2026-09-02","currency_unit":"USD","quotation_value":"15000.00","quotation_validity":"60 Days","incoterms":"FOB","payment_terms":"50% Advance, 50% against Delivery","delivery_period":"5 Weeks","remark":"Prices include standard 1-year operational warranty.","items":[{"description":"High-Pressure Hydraulic Valve","hsn_sac":"84818090","quantity":10,"unit_price":100,"total_amount":1000},{"description":"Stainless Steel Connecting Pipe","hsn_sac":"73044100","quantity":50,"unit_price":2,"total_amount":100}]}'),
+                            "example": ('{"project_id":1,"supplier_id":1,"quotation_no":"SQ-2026-00891","quotation_date":"2026-09-02","currency":"USD","quotation_value":"15000.00","quotation_validity":"60 Days","incoterms":"FOB","payment_terms":"50% Advance, 50% against Delivery","delivery_period":"5 Weeks","remark":"Prices include standard 1-year operational warranty.","items":[{"description":"High-Pressure Hydraulic Valve","hsn_sac":"84818090","quantity":10,"unit_price":100,"total_amount":1000},{"description":"Stainless Steel Connecting Pipe","hsn_sac":"73044100","quantity":50,"unit_price":2,"total_amount":100}]}'),
                         },
                         "file": {
                             "type": "array",

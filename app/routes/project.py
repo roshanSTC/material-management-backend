@@ -1,6 +1,11 @@
-from flask import current_app, jsonify
+import io
+
+from flask import current_app, jsonify, request, send_file
 from flask_jwt_extended import jwt_required
 from flask_smorest import Blueprint
+from openpyxl import Workbook
+from openpyxl.styles import Alignment, Font, PatternFill
+from openpyxl.utils import get_column_letter
 
 from app.extensions.database import db
 from app.models import (
@@ -1285,21 +1290,15 @@ def _project_summary_response(project):
         "supplier_id": project.supplier_id,
         "supplier_name": project.supplier.name if project.supplier else "",
         "current_step_number": current_step_number,
-        "total_steps": total_steps,
-        "completed_steps_count": completed_steps_count,
         "current_step_label": current_step_name,
         "current_form_code": current_form_code,
         "current_step_date": current_step_date,
         "current_step_date_label": current_step_date_label,
         "step_date": current_step_date,
         "step_date_label": current_step_date_label,
-        "progress_percentage": progress_percentage,
         "status": status,
-        "next_action": next_action,
         "target_delivery_date": target_delivery_date,
         "total_value": total_value,
-        "margin_percentage": margin_percentage,
-        "margin_percent": margin_percentage,
         "currency": currency,
         "customer_payment_status": customer_payment_status,
         "supplier_payment_status": supplier_payment_status,
@@ -1360,6 +1359,104 @@ def list_all():
             for project in projects
         ],
     }, 200
+
+
+@project_bp.get("/export")
+@project_bp.doc(
+    security=[{"BearerAuth": []}],
+    summary="Export Projects to Excel",
+    description="Download an Excel (.xlsx) report of all projects using the GET /api/v1/projects summary data.",
+)
+@jwt_required()
+def export_projects_excel():
+    query_str = (request.args.get("q") or "").strip().lower()
+    projects = list_projects()
+
+    rows = []
+    for project in projects:
+        summary = _project_summary_response(project)
+        if query_str:
+            haystack = " ".join(
+                str(summary.get(k) or "")
+                for k in ("project_title", "project_code", "nickname", "customer_name", "supplier_name", "status", "current_step_label")
+            ).lower()
+            if query_str not in haystack:
+                continue
+        rows.append(summary)
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Projects"
+
+    headers = [
+        "Sr. No.",
+        "Project Code",
+        "Project Title",
+        "Nickname",
+        "Customer Name",
+        "Supplier Name",
+        "Status",
+        "Current Step Label",
+        "Step Date",
+        "Step Date Label",
+        "Target Delivery Date",
+        "Total Value",
+        "Currency",
+        "Customer Payment Status",
+        "Supplier Payment Status",
+        "Created At",
+    ]
+    ws.append(headers)
+
+    header_fill = PatternFill(start_color="1F4E78", end_color="1F4E78", fill_type="solid")
+    header_font = Font(bold=True, color="FFFFFF")
+    for col_idx in range(1, len(headers) + 1):
+        cell = ws.cell(row=1, column=col_idx)
+        cell.fill = header_fill
+        cell.font = header_font
+        cell.alignment = Alignment(horizontal="center", vertical="center")
+
+    for idx, item in enumerate(rows, start=1):
+        created_val = item.get("created_at")
+        if hasattr(created_val, "strftime"):
+            created_str = created_val.strftime("%d-%m-%Y %H:%M")
+        else:
+            created_str = str(created_val or "")
+
+        ws.append([
+            idx,
+            item.get("project_code") or "",
+            item.get("project_title") or "",
+            item.get("nickname") or "",
+            item.get("customer_name") or "",
+            item.get("supplier_name") or "",
+            item.get("status") or "",
+            item.get("current_step_label") or "",
+            item.get("current_step_date") or "",
+            item.get("current_step_date_label") or "",
+            item.get("target_delivery_date") or "",
+            item.get("total_value") if item.get("total_value") is not None else "",
+            item.get("currency") or "",
+            item.get("customer_payment_status") or "",
+            item.get("supplier_payment_status") or "",
+            created_str,
+        ])
+
+    ws.freeze_panes = "A2"
+    for col_idx, col_cells in enumerate(ws.columns, start=1):
+        max_len = max((len(str(c.value or "")) for c in col_cells), default=10)
+        ws.column_dimensions[get_column_letter(col_idx)].width = min(max(max_len + 4, 12), 45)
+
+    output = io.BytesIO()
+    wb.save(output)
+    output.seek(0)
+
+    return send_file(
+        output,
+        as_attachment=True,
+        download_name="projects_report.xlsx",
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
 
 
 @project_bp.get("/search")

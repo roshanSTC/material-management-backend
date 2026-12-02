@@ -46,6 +46,7 @@ def create_project(
     supplier_id: int,
     project_code: str | None = None,
     nickname: str | None = None,
+    status: str | None = None,
 ) -> Project:
     _validate_customer(customer_id)
     _validate_supplier(supplier_id)
@@ -56,6 +57,7 @@ def create_project(
         supplier_id=supplier_id,
         project_code=project_code.strip() if project_code else None,
         nickname=nickname.strip() if nickname else None,
+        status=status.strip() if status else None,
     )
 
     db.session.commit()
@@ -86,6 +88,7 @@ def update_project(
     supplier_id: int | None = None,
     project_code: str | None = None,
     nickname: str | None = None,
+    status: str | None = None,
 ) -> Project:
     project = get_project(project_id)
 
@@ -97,6 +100,9 @@ def update_project(
 
     if nickname is not None:
         project.nickname = nickname.strip() if nickname else None
+
+    if status is not None:
+        project.status = status.strip() if status else None
 
     if customer_id is not None:
         _validate_customer(customer_id)

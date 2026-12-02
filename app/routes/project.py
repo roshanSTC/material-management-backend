@@ -964,6 +964,7 @@ def _project_response(project):
         "project_code": project.project_code,
         "project_title": project.project_title,
         "nickname": project.nickname,
+        "status": getattr(project, "status", None),
         "customer_id": project.customer_id,
         "supplier_id": project.supplier_id,
         "current_step_date": current_step_date,
@@ -1059,7 +1060,10 @@ def _project_summary_response(project):
         for s in saved_steps
     )
 
-    if total_steps > 0 and completed_steps_count == total_steps and has_terminal_step:
+    manual_status = getattr(project, "status", None)
+    if manual_status:
+        status = manual_status
+    elif total_steps > 0 and completed_steps_count == total_steps and has_terminal_step:
         status = "completed"
     elif active_or_completed_steps:
         status = "in_progress"
@@ -1275,6 +1279,7 @@ def _project_summary_response(project):
         "project_code": project.project_code,
         "project_title": project.project_title,
         "nickname": project.nickname,
+        "status": getattr(project, "status", None),
         "customer_id": project.customer_id,
         "customer_name": project.customer.name if project.customer else "",
         "supplier_id": project.supplier_id,
@@ -1316,6 +1321,7 @@ def create(data):
             supplier_id=data["supplier_id"],
             project_code=data.get("project_code"),
             nickname=data.get("nickname"),
+            status=data.get("status"),
         )
 
     except CustomerNotFoundError as exc:
@@ -1431,6 +1437,7 @@ def update(data, project_id):
             supplier_id=data.get("supplier_id"),
             project_code=data.get("project_code"),
             nickname=data.get("nickname"),
+            status=data.get("status"),
         )
 
     except ProjectNotFoundError as exc:

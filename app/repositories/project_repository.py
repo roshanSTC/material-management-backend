@@ -12,6 +12,7 @@ def create_project(
     supplier_id: int,
     project_code: str | None = None,
     nickname: str | None = None,
+    status: str | None = None,
 ) -> Project:
     project = Project(
         project_title=project_title,
@@ -19,6 +20,7 @@ def create_project(
         supplier_id=supplier_id,
         project_code=project_code,
         nickname=nickname,
+        status=status,
     )
 
     db.session.add(project)

@@ -27,6 +27,11 @@ class Project(db.Model):
         nullable=True,
     )
 
+    status = db.Column(
+        db.String(100),
+        nullable=True,
+    )
+
     customer_id = db.Column(
         db.Integer,
         db.ForeignKey("customers.id"),

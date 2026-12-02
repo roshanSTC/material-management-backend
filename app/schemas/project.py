@@ -22,6 +22,12 @@ class ProjectCreateSchema(Schema):
         validate=validate.Length(max=100),
     )
 
+    status = fields.String(
+        required=False,
+        allow_none=True,
+        validate=validate.Length(max=100),
+    )
+
     customer_id = fields.Integer(
         required=True,
         strict=True,
@@ -53,6 +59,12 @@ class ProjectUpdateSchema(Schema):
         validate=validate.Length(max=100),
     )
 
+    status = fields.String(
+        required=False,
+        allow_none=True,
+        validate=validate.Length(max=100),
+    )
+
     customer_id = fields.Integer(
         strict=True,
     )
@@ -70,6 +82,7 @@ class ProjectResponseSchema(Schema):
     project_code = fields.String(allow_none=True)
     project_title = fields.String(required=True)
     nickname = fields.String(allow_none=True)
+    status = fields.String(allow_none=True)
     customer_id = fields.Integer(allow_none=True)
     supplier_id = fields.Integer(allow_none=True)
     current_step_date = fields.String(required=False, allow_none=True)

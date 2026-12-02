@@ -1404,7 +1404,6 @@ def export_projects_excel():
         "Currency",
         "Customer Payment Status",
         "Supplier Payment Status",
-        "Created At",
     ]
     ws.append(headers)
 
@@ -1416,13 +1415,28 @@ def export_projects_excel():
         cell.font = header_font
         cell.alignment = Alignment(horizontal="center", vertical="center")
 
-    for idx, item in enumerate(rows, start=1):
-        created_val = item.get("created_at")
-        if hasattr(created_val, "strftime"):
-            created_str = created_val.strftime("%d-%m-%Y %H:%M")
-        else:
-            created_str = str(created_val or "")
+    def _fmt_excel_date(val):
+        if not val:
+            return ""
+        from datetime import datetime as _dt, date as _date
+        if isinstance(val, _dt):
+            if val.hour == 0 and val.minute == 0 and val.second == 0:
+                return val.strftime("%d-%m-%Y")
+            return val.strftime("%d-%m-%Y %I:%M %p")
+        if isinstance(val, _date):
+            return val.strftime("%d-%m-%Y")
+        s = str(val).strip()
+        try:
+            if "T" in s or " " in s:
+                parsed = _dt.fromisoformat(s.replace("Z", "+00:00"))
+                if parsed.hour == 0 and parsed.minute == 0 and parsed.second == 0:
+                    return parsed.strftime("%d-%m-%Y")
+                return parsed.strftime("%d-%m-%Y %I:%M %p")
+            return _date.fromisoformat(s[:10]).strftime("%d-%m-%Y")
+        except Exception:
+            return s
 
+    for idx, item in enumerate(rows, start=1):
         ws.append([
             idx,
             item.get("project_code") or "",
@@ -1432,14 +1446,13 @@ def export_projects_excel():
             item.get("supplier_name") or "",
             item.get("status") or "",
             item.get("current_step_label") or "",
-            item.get("current_step_date") or "",
+            _fmt_excel_date(item.get("current_step_date")),
             item.get("current_step_date_label") or "",
-            item.get("target_delivery_date") or "",
+            _fmt_excel_date(item.get("target_delivery_date")),
             item.get("total_value") if item.get("total_value") is not None else "",
             item.get("currency") or "",
             item.get("customer_payment_status") or "",
             item.get("supplier_payment_status") or "",
-            created_str,
         ])
 
     ws.freeze_panes = "A2"

@@ -110,7 +110,7 @@ class ProjectSummaryItemSchema(Schema):
     current_step_number = fields.Integer(required=True)
     total_steps = fields.Integer(required=True)
     completed_steps_count = fields.Integer(required=False, allow_none=True)
-    current_step_name = fields.String(required=True)
+    current_step_label = fields.String(required=True)
     current_form_code = fields.String(required=False, allow_none=True)
     current_step_date = fields.String(required=False, allow_none=True)
     current_step_date_label = fields.String(required=False, allow_none=True)

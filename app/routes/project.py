@@ -1287,7 +1287,7 @@ def _project_summary_response(project):
         "current_step_number": current_step_number,
         "total_steps": total_steps,
         "completed_steps_count": completed_steps_count,
-        "current_step_name": current_step_name,
+        "current_step_label": current_step_name,
         "current_form_code": current_form_code,
         "current_step_date": current_step_date,
         "current_step_date_label": current_step_date_label,

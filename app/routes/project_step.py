@@ -133,6 +133,29 @@ FORM_REL_DICT = dict(FORM_REL_MAP)
 # =========================================================================
 # 2. GET CURRENT STEPS FOR A PROJECT (TIMELINE OVERVIEW)
 # =========================================================================
+def _renumber_steps_safely(steps):
+    """Safely renumber step_order and step_number to 1..N without violating uq_project_step_number."""
+    needs_update = any(
+        s.step_order != idx or s.step_number != idx
+        for idx, s in enumerate(steps, start=1)
+    )
+    if not needs_update:
+        return False
+
+    max_existing = max([(s.step_number or 0) for s in steps], default=0)
+    offset = max(10000, max_existing + 1000)
+    for idx, s in enumerate(steps, start=1):
+        if s.step_number != idx:
+            s.step_number = offset + idx
+    db.session.flush()
+
+    for idx, s in enumerate(steps, start=1):
+        s.step_order = idx
+        s.step_number = idx
+    db.session.flush()
+    return True
+
+
 def sync_project_steps_from_records(project):
     """
     Ensures that any forms created directly via their dedicated REST endpoints
@@ -425,11 +448,8 @@ def sync_project_steps_from_records(project):
             .order_by(ProjectStep.step_order.asc(), ProjectStep.id.asc())
             .all()
         )
-        for idx, s in enumerate(remaining_steps, start=1):
-            if s.step_order != idx or s.step_number != idx:
-                s.step_order = idx
-                s.step_number = idx
-                changed = True
+        if _renumber_steps_safely(remaining_steps):
+            changed = True
 
         if changed or deleted_any:
             project.updated_at = datetime.utcnow()
@@ -547,9 +567,7 @@ def handle_add_project_step(*args, **kwargs):
             )
             insert_idx = max(0, min(target_pos - 1, len(all_steps)))
             all_steps.insert(insert_idx, existing_step)
-            for idx, s in enumerate(all_steps, start=1):
-                s.step_order = idx
-                s.step_number = idx
+            _renumber_steps_safely(all_steps)
 
         db.session.commit()
         return existing_step.to_dict(), 200
@@ -586,9 +604,15 @@ def handle_add_project_step(*args, **kwargs):
             .order_by(ProjectStep.step_order.desc())
             .all()
         )
+        max_existing = max([(s.step_number or 0) for s in steps_to_shift], default=max_step_num)
+        offset = max(10000, max_existing + 1000)
+        for idx, s in enumerate(steps_to_shift, start=1):
+            s.step_number = offset + idx
+        db.session.flush()
+
         for s in steps_to_shift:
             s.step_order = (s.step_order or 0) + 1
-            s.step_number = (s.step_number or (s.step_order - 1)) + 1
+            s.step_number = (s.step_order or 0)
         db.session.flush()
 
         assigned_order = target_pos

@@ -207,10 +207,12 @@ def _serialize_attachments(entity_type: str, entity_id: int):
             "upload_key": getattr(a, "upload_key", None),
             "file_name": a.file_name,
             "filename": a.file_name,
+            "content_type": a.content_type,
             "file_size": a.to_dict()["file_size"] if hasattr(a, "to_dict") else a.file_size,
             "file_size_bytes": a.file_size,
             "storage_key": a.storage_key,
             "download_url": f"/api/v1/attachments/{a.id}/download",
+            "preview_url": f"/api/v1/attachments/{a.id}/preview",
             "created_at": a.created_at.isoformat() if a.created_at else None,
         }
         for a in atts

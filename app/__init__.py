@@ -23,7 +23,11 @@ def create_app(config_class=Config):
             r"/api/*": {
                 "origins": [
                     "http://localhost:4200",
-                ]
+                    "http://127.0.0.1:4200",
+                ],
+                "expose_headers": [
+                    "Content-Disposition",
+                ],
             }
         },
     )

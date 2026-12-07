@@ -64,7 +64,10 @@ class ProjectStepAttachmentResponseSchema(Schema):
     file_size = fields.String(required=False)
     file_size_bytes = fields.Integer(required=False, allow_none=True)
     file_path = fields.String(required=True)
+    content_type = fields.String(required=False, allow_none=True)
+    mime_type = fields.String(required=False, allow_none=True)
     download_url = fields.String(required=False, allow_none=True)
+    preview_url = fields.String(required=False, allow_none=True)
     created_at = fields.DateTime(required=False, allow_none=True)
 
 

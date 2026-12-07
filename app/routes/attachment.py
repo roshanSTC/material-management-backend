@@ -1,3 +1,5 @@
+import mimetypes
+
 from flask import request, send_file
 from flask_jwt_extended import (
     get_jwt_identity,
@@ -17,7 +19,7 @@ from app.services.attachment_service import (
     list_attachments,
 )
 from app.services.storage.factory import get_storage
-from app.services.storage.base import StorageError
+from app.services.storage.base import Storag"""  """eError
 
 
 attachment_bp = Blueprint(
@@ -186,23 +188,18 @@ def _attachment_response(attachment):
 #         }, 422
 
 
-@attachment_bp.get(
-    "/<int:attachment_id>/download"
-)
-@attachment_bp.doc(
-    security=[{"BearerAuth": []}],
-)
-@jwt_required()
-def download_attachment(attachment_id):
-    """
-    Download an attachment.
-    """
+def _resolve_attachment_mimetype(attachment) -> str:
+    content_type = (attachment.content_type or "").strip()
+    if content_type and content_type != "application/octet-stream":
+        return content_type
 
+    guessed, _ = mimetypes.guess_type(attachment.file_name or "")
+    return guessed or content_type or "application/octet-stream"
+
+
+def _serve_attachment(attachment_id: int, *, as_attachment: bool):
     try:
-        attachment = get_attachment(
-            attachment_id
-        )
-
+        attachment = get_attachment(attachment_id)
     except AttachmentNotFoundError as exc:
         return {
             "success": False,
@@ -215,28 +212,54 @@ def download_attachment(attachment_id):
     storage = get_storage()
 
     try:
-        file_stream = storage.get(
-            attachment.storage_key
-        )
-
+        file_stream = storage.get(attachment.storage_key)
     except StorageError:
         return {
             "success": False,
             "error": {
                 "code": "FILE_NOT_FOUND",
-                "message": (
-                    "Attachment file is not "
-                    "available."
-                ),
+                "message": "Attachment file is not available.",
             },
         }, 404
 
     return send_file(
         file_stream,
-        mimetype=attachment.content_type,
-        as_attachment=True,
+        mimetype=_resolve_attachment_mimetype(attachment),
+        as_attachment=as_attachment,
         download_name=attachment.file_name,
     )
+
+
+@attachment_bp.get(
+    "/<int:attachment_id>/download"
+)
+@attachment_bp.doc(
+    security=[{"BearerAuth": []}],
+)
+@jwt_required()
+def download_attachment(attachment_id):
+    """
+    Download an attachment (or serve inline when ?inline=true / ?disposition=inline).
+    """
+    inline_arg = (request.args.get("inline") or "").strip().lower()
+    disposition_arg = (request.args.get("disposition") or "").strip().lower()
+    is_inline = inline_arg in ("true", "1", "yes") or disposition_arg == "inline"
+
+    return _serve_attachment(attachment_id, as_attachment=not is_inline)
+
+
+@attachment_bp.get(
+    "/<int:attachment_id>/preview"
+)
+@attachment_bp.doc(
+    security=[{"BearerAuth": []}],
+)
+@jwt_required()
+def preview_attachment(attachment_id):
+    """
+    Serve an attachment inline for browser preview.
+    """
+    return _serve_attachment(attachment_id, as_attachment=False)
 
 
 # @attachment_bp.delete(

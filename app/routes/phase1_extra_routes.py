@@ -208,6 +208,8 @@ def _serialize_attachments(entity_type: str, entity_id: int):
                 "file_name": a.file_name,
                 "filename": a.file_name,
                 "file_url": f"/api/v1/attachments/{a.id}/download",
+                "download_url": f"/api/v1/attachments/{a.id}/download",
+                "preview_url": f"/api/v1/attachments/{a.id}/preview",
                 "content_type": a.content_type,
                 "file_size": a.file_size,
                 "uploaded_at": a.created_at.isoformat() if a.created_at else None,

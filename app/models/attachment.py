@@ -92,8 +92,10 @@ class Attachment(db.Model):
             "file_size": size_display,
             "file_size_bytes": self.file_size,
             "file_path": self.storage_key,
+            "content_type": self.content_type,
             "mime_type": self.content_type,
             "download_url": f"/api/v1/attachments/{self.id}/download" if self.id else None,
+            "preview_url": f"/api/v1/attachments/{self.id}/preview" if self.id else None,
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }
 

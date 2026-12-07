@@ -19,7 +19,7 @@ from app.services.attachment_service import (
     list_attachments,
 )
 from app.services.storage.factory import get_storage
-from app.services.storage.base import Storag"""  """eError
+from app.services.storage.base import StorageError
 
 
 attachment_bp = Blueprint(

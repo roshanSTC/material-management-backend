@@ -18,7 +18,7 @@ class Project(db.Model):
     )
 
     project_title = db.Column(
-        db.String(255),
+        db.Text,
         nullable=False,
     )
 

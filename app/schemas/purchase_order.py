@@ -59,7 +59,7 @@ class PurchaseOrderCreateSchema(Schema):
     email = fields.String(required=False, allow_none=True, validate=validate.Length(max=255))
     contact = fields.String(required=False, allow_none=True, validate=validate.Length(max=50))
     po_no = fields.String(required=True, validate=validate.Length(min=1, max=100))
-    po_title = fields.String(required=True, validate=validate.Length(min=1, max=255))
+    po_title = fields.String(required=True, validate=validate.Length(min=1))
     po_date = FlexibleDate(required=True)
     delivery_date = FlexibleDate(required=False, allow_none=True)
     delivery_period = fields.String(required=False, allow_none=True, validate=validate.Length(max=100))

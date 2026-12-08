@@ -7,7 +7,7 @@ class ProjectCreateSchema(Schema):
 
     project_title = fields.String(
         required=True,
-        validate=validate.Length(min=1, max=255),
+        validate=validate.Length(min=1),
     )
 
     nickname = fields.String(
@@ -44,7 +44,7 @@ class ProjectUpdateSchema(Schema):
         unknown = EXCLUDE
 
     project_title = fields.String(
-        validate=validate.Length(min=1, max=255),
+        validate=validate.Length(min=1),
     )
 
     nickname = fields.String(

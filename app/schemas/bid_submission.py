@@ -50,7 +50,7 @@ class BidSubmissionCreateSchema(Schema):
     project_id = FlexibleInt(required=True, validate=validate.Range(min=1))
     tender_id = FlexibleInt(required=False, allow_none=True)
     customer_name = fields.String(required=False, allow_none=True, validate=validate.Length(max=255))
-    tender_title = fields.String(required=False, allow_none=True, validate=validate.Length(max=255))
+    tender_title = fields.String(required=False, allow_none=True)
     tender_no = fields.String(required=True, validate=validate.Length(min=1, max=100))
     tender_issue_date = FlexibleDate(required=False, allow_none=True)
     total_no_corrigendum_issued = FlexibleInt(required=False, allow_none=True)

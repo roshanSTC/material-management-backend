@@ -17,7 +17,7 @@ class ExpressionOfInterest(db.Model):
         index=True,
     )
     eoi_title = db.Column(
-        db.String(255),
+        db.Text,
         nullable=True,
     )
     eoi_no = db.Column(

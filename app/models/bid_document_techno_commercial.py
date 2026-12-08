@@ -14,7 +14,7 @@ class BidDocumentTechnoCommercial(db.Model):
         index=True,
     )
     customer_name = db.Column(db.String(255), nullable=True)
-    tender_title = db.Column(db.String(255), nullable=True)
+    tender_title = db.Column(db.Text, nullable=True)
     tender_no = db.Column(db.String(100), nullable=True)
     tender_issue_date = db.Column(db.Date, nullable=True)
     total_no_corrigendum_issued = db.Column(db.Integer, default=0, nullable=True)

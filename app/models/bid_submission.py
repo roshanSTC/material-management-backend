@@ -31,7 +31,7 @@ class BidSubmission(db.Model):
     )
 
     tender_title = db.Column(
-        db.String(255),
+        db.Text,
         nullable=True,
     )
 

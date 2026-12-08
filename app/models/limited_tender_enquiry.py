@@ -21,7 +21,7 @@ class LimitedTenderEnquiry(db.Model):
         nullable=True,
     )
     tender_title = db.Column(
-        db.String(255),
+        db.Text,
         nullable=True,
     )
     tender_enquiry_no = db.Column(

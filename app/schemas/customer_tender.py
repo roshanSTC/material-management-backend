@@ -58,7 +58,7 @@ class CustomerTenderCreateSchema(Schema):
     address = fields.String(required=False, allow_none=True)
     website = fields.String(required=False, allow_none=True, validate=validate.Length(max=2048))
     contact_number = fields.String(required=False, allow_none=True, validate=validate.Length(max=30))
-    tender_title = fields.String(required=False, allow_none=True, validate=validate.Length(max=255))
+    tender_title = fields.String(required=False, allow_none=True)
     tender_no = fields.String(required=True, validate=validate.Length(min=1, max=100))
     tender_issue_date = FlexibleDate(required=False, allow_none=True)
     opening_date_time = FlexibleDateTime(required=False, allow_none=True)

@@ -25,7 +25,7 @@ class NotificationAward(db.Model):
         nullable=True,
     )
     nac_title = db.Column(
-        db.String(255),
+        db.Text,
         nullable=True,
     )
     gst_pct = db.Column(

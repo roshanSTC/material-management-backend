@@ -17,7 +17,7 @@ class PqbBidDocument(db.Model):
         index=True,
     )
     pqb_title = db.Column(
-        db.String(255),
+        db.Text,
         nullable=True,
     )
     pqb_no = db.Column(

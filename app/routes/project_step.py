@@ -1,4 +1,5 @@
-from datetime import datetime
+from datetime import date, datetime
+from decimal import Decimal
 
 from flask import current_app, jsonify, request
 from flask_jwt_extended import get_jwt_identity, jwt_required
@@ -136,6 +137,20 @@ FORM_REL_DICT = dict(FORM_REL_MAP)
 # =========================================================================
 # 2. GET CURRENT STEPS FOR A PROJECT (TIMELINE OVERVIEW)
 # =========================================================================
+def _make_json_serializable(obj):
+    if obj is None:
+        return None
+    if isinstance(obj, (date, datetime)):
+        return obj.isoformat()
+    if isinstance(obj, Decimal):
+        return float(obj)
+    if isinstance(obj, dict):
+        return {str(k): _make_json_serializable(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_make_json_serializable(v) for v in obj]
+    return obj
+
+
 def _renumber_steps_safely(steps):
     """Safely renumber step_order and step_number to 1..N without violating uq_project_step_number."""
     needs_update = any(
@@ -343,7 +358,7 @@ def sync_project_steps_from_records(project):
                         if ste_docs:
                             from app.routes.phase1_extra_routes import _serialize_bid_doc_ste
                             step_data.update(_serialize_bid_doc_ste(ste_docs[-1]))
-                    step.data = step_data
+                    step.data = _make_json_serializable(step_data)
                     if step.status != "completed" or step.progress_percentage != 100:
                         step.status = "completed"
                         step.progress_percentage = 100
@@ -380,7 +395,7 @@ def sync_project_steps_from_records(project):
                         status="completed",
                         progress_percentage=100,
                         completed_at=datetime.utcnow(),
-                        data=init_data,
+                        data=_make_json_serializable(init_data),
                         created_at=datetime.utcnow(),
                         updated_at=datetime.utcnow(),
                     )

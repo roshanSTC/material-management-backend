@@ -263,26 +263,25 @@ def _serialize_attachments(entity_type: str, entity_id: int):
 
 
 def _save_remarks(project_id: int, step_number: int, entity_id: int, remarks_data, user_id: int):
-    if not remarks_data:
+    if remarks_data is None:
         return
     from app.services.step_remark_service import sync_step_remarks
-    if isinstance(remarks_data, str) and remarks_data.strip():
-        remarks_list = [{"remark": remarks_data.strip(), "user_id": user_id}]
+    if isinstance(remarks_data, str):
+        remarks_list = [{"remark": remarks_data.strip(), "user_id": user_id}] if remarks_data.strip() else []
     elif isinstance(remarks_data, list):
         remarks_list = remarks_data
     else:
-        remarks_list = []
-    if remarks_list:
-        try:
-            sync_step_remarks(
-                project_id=project_id,
-                step_number=step_number,
-                remarks_data=remarks_list,
-                default_user_id=user_id,
-                entity_id=entity_id,
-            )
-        except Exception as e:
-            current_app.logger.warning(f"Error saving remarks: {e}")
+        return
+    try:
+        sync_step_remarks(
+            project_id=project_id,
+            step_number=step_number,
+            remarks_data=remarks_list,
+            default_user_id=user_id,
+            entity_id=entity_id,
+        )
+    except Exception as e:
+        current_app.logger.warning(f"Error saving remarks: {e}")
 
 
 def _sync_step(project_id: int, form_code: str, status: str, data_dict: dict):
@@ -2325,22 +2324,32 @@ def _serialize_global_tender_enquiry(rec: GlobalTenderEnquiry) -> dict:
 
 
 def _apply_remarks_and_attachments(rec, files, raw_payload, data, entity_type: str, form_code: str, default_step: int, user_id: int):
+    has_remarks_key = (
+        "remarks" in raw_payload
+        or "remarks" in data
+        or "remark" in raw_payload
+        or "remark" in data
+    )
     remarks_data = (
         raw_payload.get("remarks")
         if "remarks" in raw_payload
-        else (data.pop("remarks", None) if "remarks" in data else data.get("remark"))
+        else (data.pop("remarks", None) if "remarks" in data else (raw_payload.get("remark") if "remark" in raw_payload else data.get("remark")))
     )
-    if remarks_data:
+    if has_remarks_key:
         if isinstance(remarks_data, list) and remarks_data:
             first_rem = remarks_data[0]
             rec.remark = first_rem.get("remark") if isinstance(first_rem, dict) else str(first_rem)
-        elif isinstance(remarks_data, str):
-            rec.remark = remarks_data
+        elif isinstance(remarks_data, str) and remarks_data.strip():
+            rec.remark = remarks_data.strip()
+        else:
+            rec.remark = None
+            remarks_data = []
     _save_attachments(files, entity_type, rec.id, user_id)
-    step_num = _get_step_num_for_form(rec.project_id, [form_code], default=default_step)
-    _save_remarks(rec.project_id, step_num, rec.id, remarks_data, user_id)
-    if step_num != default_step:
-        _save_remarks(rec.project_id, default_step, rec.id, remarks_data, user_id)
+    if has_remarks_key:
+        step_num = _get_step_num_for_form(rec.project_id, [form_code], default=default_step)
+        _save_remarks(rec.project_id, step_num, rec.id, remarks_data, user_id)
+        if step_num != default_step:
+            _save_remarks(rec.project_id, default_step, rec.id, remarks_data, user_id)
 
 
 def handle_create_gte():

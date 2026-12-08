@@ -315,6 +315,27 @@ class Project(db.Model):
         lazy="select",
     )
 
+    global_tender_enquiries = db.relationship(
+        "GlobalTenderEnquiry",
+        back_populates="project",
+        cascade="all, delete-orphan",
+        lazy="select",
+    )
+
+    bid_document_gtes = db.relationship(
+        "BidDocumentGte",
+        back_populates="project",
+        cascade="all, delete-orphan",
+        lazy="select",
+    )
+
+    bid_document_eois = db.relationship(
+        "BidDocumentEoi",
+        back_populates="project",
+        cascade="all, delete-orphan",
+        lazy="select",
+    )
+
     eway_bills = db.relationship(
         "EWayBill",
         back_populates="project",

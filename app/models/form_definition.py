@@ -120,6 +120,11 @@ FORM_DEFINITIONS_SEED = [
     # 35..36: International Competitive Bidding (ICB) & Bid Document for ICB
     (35, 'FORM_35_ICB', 'International Competitive Bidding (ICB)', 'Pre-Bidding & Tenders', 'phase-1', 'pi pi-globe', 'International Competitive Bidding (ICB) terms, tender fee, EMD, schedule, and items', True),
     (36, 'FORM_36_BID_DOC_ICB', 'Bid Document for ICB', 'Pre-Bidding & Tenders', 'phase-1', 'pi pi-book', 'Bid Document for International Competitive Bidding (ICB), terms, corrigendum, items, and values', True),
+
+    # 37..39: Global Tender Enquiry (GTE), Bid Document for GTE, Bid Document for EOI
+    (37, 'FORM_37_GTE', 'Global Tender Enquiry (GTE)', 'Pre-Bidding & Tenders', 'phase-1', 'pi pi-globe', 'Global Tender Enquiry (GTE) terms, tender fee, EMD, schedule, and items', True),
+    (38, 'FORM_38_BID_DOC_GTE', 'Bid Document for GTE', 'Pre-Bidding & Tenders', 'phase-1', 'pi pi-book', 'Bid Document for Global Tender Enquiry (GTE), terms, corrigendum, items, and values', True),
+    (39, 'FORM_39_BID_DOC_EOI', 'Bid Document for EOI', 'Pre-Bidding & Tenders', 'phase-1', 'pi pi-book', 'Bid Document for Expression of Interest (EOI), corrigendum, items, and values', True),
 ]
 
 

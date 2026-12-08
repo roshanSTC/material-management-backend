@@ -853,3 +853,173 @@ class LatestBidDocumentIcbResponseSchema(BasePhase1Schema):
     payment_terms = fields.Str(allow_none=True)
     warranty_period = fields.Str(allow_none=True)
     items = fields.List(fields.Nested(BidDocumentIcbItemSchema), allow_none=True)
+
+
+# =========================================================================
+# 14. GLOBAL TENDER ENQUIRY (FORM_37_GTE)
+# =========================================================================
+class GlobalTenderEnquiryItemSchema(BasePhase1Schema):
+    id = fields.Int(dump_only=True)
+    sr_no = FlexibleInt(allow_none=True)
+    description = fields.Str(allow_none=True)
+    unit = fields.Str(allow_none=True)
+    quantity = FlexibleFloat(allow_none=True)
+
+
+class GlobalTenderEnquiryCreateSchema(BasePhase1Schema):
+    project_id = FlexibleInt(required=True)
+    customer_name = fields.Str(allow_none=True)
+    tender_title = fields.Str(allow_none=True)
+    tender_no = fields.Str(allow_none=True)
+    tender_issue_date = FlexibleDate(allow_none=True)
+    closing_date_time = FlexibleDateTime(allow_none=True)
+    opening_date_time = FlexibleDateTime(allow_none=True)
+    tender_fee = FlexibleFloat(allow_none=True)
+    emd = FlexibleFloat(allow_none=True)
+    mode_of_submission = fields.Str(allow_none=True)
+    validity = fields.Str(allow_none=True)
+    delivery_terms = fields.Str(allow_none=True)
+    delivery_period = fields.Str(allow_none=True)
+    payment_terms = fields.Str(allow_none=True)
+    warranty_period = fields.Str(allow_none=True)
+    currency = fields.Str(allow_none=True)
+    remarks = fields.Raw(allow_none=True)
+    status = fields.Str(allow_none=True)
+    form_code = fields.Str(allow_none=True)
+    attachments_count = FlexibleInt(allow_none=True)
+    items = fields.List(fields.Nested(GlobalTenderEnquiryItemSchema), allow_none=True)
+
+
+class GlobalTenderEnquiryUpdateSchema(BasePhase1Schema):
+    customer_name = fields.Str(allow_none=True)
+    tender_title = fields.Str(allow_none=True)
+    tender_no = fields.Str(allow_none=True)
+    tender_issue_date = FlexibleDate(allow_none=True)
+    closing_date_time = FlexibleDateTime(allow_none=True)
+    opening_date_time = FlexibleDateTime(allow_none=True)
+    tender_fee = FlexibleFloat(allow_none=True)
+    emd = FlexibleFloat(allow_none=True)
+    mode_of_submission = fields.Str(allow_none=True)
+    validity = fields.Str(allow_none=True)
+    delivery_terms = fields.Str(allow_none=True)
+    delivery_period = fields.Str(allow_none=True)
+    payment_terms = fields.Str(allow_none=True)
+    warranty_period = fields.Str(allow_none=True)
+    currency = fields.Str(allow_none=True)
+    remarks = fields.Raw(allow_none=True)
+    status = fields.Str(allow_none=True)
+    form_code = fields.Str(allow_none=True)
+    attachments_count = FlexibleInt(allow_none=True)
+    items = fields.List(fields.Nested(GlobalTenderEnquiryItemSchema), allow_none=True)
+
+
+# =========================================================================
+# 15. BID DOCUMENT GTE (FORM_38_BID_DOC_GTE)
+# =========================================================================
+class BidDocumentGteItemSchema(BasePhase1Schema):
+    id = fields.Int(dump_only=True)
+    sr_no = FlexibleInt(allow_none=True)
+    description = fields.Str(allow_none=True)
+    hsn_sac = fields.Str(allow_none=True)
+    quantity = FlexibleFloat(allow_none=True)
+    unit_price = FlexibleFloat(allow_none=True)
+    total_amount = FlexibleFloat(allow_none=True)
+
+
+class BidDocumentGteCreateSchema(BasePhase1Schema):
+    project_id = FlexibleInt(required=True)
+    customer_name = fields.Str(allow_none=True)
+    tender_title = fields.Str(allow_none=True)
+    tender_no = fields.Str(allow_none=True)
+    tender_issue_date = FlexibleDate(allow_none=True)
+    total_no_corrigendum_issued = FlexibleInt(allow_none=True)
+    bid_submission_date = FlexibleDate(allow_none=True)
+    delivery_terms = fields.Str(allow_none=True)
+    delivery_period = fields.Str(allow_none=True)
+    bid_validity = fields.Str(allow_none=True)
+    payment_terms = fields.Str(allow_none=True)
+    warranty_period = fields.Str(allow_none=True)
+    gst_pct = FlexibleFloat(allow_none=True)
+    currency = fields.Str(allow_none=True)
+    total_net_amount = FlexibleFloat(allow_none=True)
+    total_gross_amount = FlexibleFloat(allow_none=True)
+    gst_amount = FlexibleFloat(allow_none=True)
+    total_amount = FlexibleFloat(allow_none=True)
+    remarks = fields.Raw(allow_none=True)
+    status = fields.Str(allow_none=True)
+    form_code = fields.Str(allow_none=True)
+    attachments_count = FlexibleInt(allow_none=True)
+    items = fields.List(fields.Nested(BidDocumentGteItemSchema), allow_none=True)
+
+
+class BidDocumentGteUpdateSchema(BasePhase1Schema):
+    customer_name = fields.Str(allow_none=True)
+    tender_title = fields.Str(allow_none=True)
+    tender_no = fields.Str(allow_none=True)
+    tender_issue_date = FlexibleDate(allow_none=True)
+    total_no_corrigendum_issued = FlexibleInt(allow_none=True)
+    bid_submission_date = FlexibleDate(allow_none=True)
+    delivery_terms = fields.Str(allow_none=True)
+    delivery_period = fields.Str(allow_none=True)
+    bid_validity = fields.Str(allow_none=True)
+    payment_terms = fields.Str(allow_none=True)
+    warranty_period = fields.Str(allow_none=True)
+    gst_pct = FlexibleFloat(allow_none=True)
+    currency = fields.Str(allow_none=True)
+    total_net_amount = FlexibleFloat(allow_none=True)
+    total_gross_amount = FlexibleFloat(allow_none=True)
+    gst_amount = FlexibleFloat(allow_none=True)
+    total_amount = FlexibleFloat(allow_none=True)
+    remarks = fields.Raw(allow_none=True)
+    status = fields.Str(allow_none=True)
+    form_code = fields.Str(allow_none=True)
+    attachments_count = FlexibleInt(allow_none=True)
+    items = fields.List(fields.Nested(BidDocumentGteItemSchema), allow_none=True)
+
+
+# =========================================================================
+# 16. BID DOCUMENT EOI (FORM_39_BID_DOC_EOI)
+# =========================================================================
+class BidDocumentEoiItemSchema(BasePhase1Schema):
+    id = fields.Int(dump_only=True)
+    sr_no = FlexibleInt(allow_none=True)
+    description = fields.Str(allow_none=True)
+    hsn_sac = fields.Str(allow_none=True)
+    quantity = FlexibleFloat(allow_none=True)
+    unit_price = FlexibleFloat(allow_none=True)
+    total_amount = FlexibleFloat(allow_none=True)
+
+
+class BidDocumentEoiCreateSchema(BasePhase1Schema):
+    project_id = FlexibleInt(required=True)
+    eoi_title = fields.Str(allow_none=True)
+    eoi_no = fields.Str(allow_none=True)
+    eoi_date = FlexibleDate(allow_none=True)
+    total_no_corrigendum_issued = FlexibleInt(allow_none=True)
+    bid_submission_date = FlexibleDate(allow_none=True)
+    currency = fields.Str(allow_none=True)
+    total_net_amount = FlexibleFloat(allow_none=True)
+    total_gross_amount = FlexibleFloat(allow_none=True)
+    total_amount = FlexibleFloat(allow_none=True)
+    remarks = fields.Raw(allow_none=True)
+    status = fields.Str(allow_none=True)
+    form_code = fields.Str(allow_none=True)
+    attachments_count = FlexibleInt(allow_none=True)
+    items = fields.List(fields.Nested(BidDocumentEoiItemSchema), allow_none=True)
+
+
+class BidDocumentEoiUpdateSchema(BasePhase1Schema):
+    eoi_title = fields.Str(allow_none=True)
+    eoi_no = fields.Str(allow_none=True)
+    eoi_date = FlexibleDate(allow_none=True)
+    total_no_corrigendum_issued = FlexibleInt(allow_none=True)
+    bid_submission_date = FlexibleDate(allow_none=True)
+    currency = fields.Str(allow_none=True)
+    total_net_amount = FlexibleFloat(allow_none=True)
+    total_gross_amount = FlexibleFloat(allow_none=True)
+    total_amount = FlexibleFloat(allow_none=True)
+    remarks = fields.Raw(allow_none=True)
+    status = fields.Str(allow_none=True)
+    form_code = fields.Str(allow_none=True)
+    attachments_count = FlexibleInt(allow_none=True)
+    items = fields.List(fields.Nested(BidDocumentEoiItemSchema), allow_none=True)

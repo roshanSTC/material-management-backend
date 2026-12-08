@@ -126,6 +126,9 @@ FORM_REL_MAP = [
     ("FORM_34_BID_DOC_STE", "bid_document_stes"),
     ("FORM_35_ICB", "international_competitive_biddings"),
     ("FORM_36_BID_DOC_ICB", "bid_document_icbs"),
+    ("FORM_37_GTE", "global_tender_enquiries"),
+    ("FORM_38_BID_DOC_GTE", "bid_document_gtes"),
+    ("FORM_39_BID_DOC_EOI", "bid_document_eois"),
 ]
 FORM_REL_DICT = dict(FORM_REL_MAP)
 
@@ -388,8 +391,8 @@ def sync_project_steps_from_records(project):
                 if form_code in existing_steps:
                     step = existing_steps[form_code]
                     step_data = dict(step.data or {}) if isinstance(step.data, dict) else {}
-                    # Do not revert or delete if the step was explicitly completed by user via Step API or attached
-                    if step_data.get("_manually_completed") or step_data.get("_is_attached"):
+                    # Do not revert or delete if the step was explicitly attached/completed by user without a record
+                    if (step_data.get("_manually_completed") or step_data.get("_is_attached")) and not step_data.get("_synced_from_record"):
                         continue
 
                     db.session.delete(step)

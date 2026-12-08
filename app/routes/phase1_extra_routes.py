@@ -12,6 +12,10 @@ from app.utils.payload_utils import (
     extract_payload_and_files as _base_extract_payload_and_files,
 )
 from app.models import (
+    BidDocumentEoi,
+    BidDocumentEoiItem,
+    BidDocumentGte,
+    BidDocumentGteItem,
     BidDocumentIcb,
     BidDocumentIcbItem,
     BidDocumentLte,
@@ -20,6 +24,8 @@ from app.models import (
     BidDocumentSteItem,
     BidDocumentTechnoCommercial,
     BidDocumentTechnoCommercialItem,
+    GlobalTenderEnquiry,
+    GlobalTenderEnquiryItem,
     InternationalCompetitiveBidding,
     InternationalCompetitiveBiddingItem,
     PreQualificationBid,
@@ -29,8 +35,14 @@ from app.models import (
     TechnoCommercialTenderItem,
 )
 from app.schemas.phase1 import (
+    BidDocumentEoiCreateSchema,
+    BidDocumentEoiUpdateSchema,
+    BidDocumentGteCreateSchema,
+    BidDocumentGteUpdateSchema,
     BidDocumentIcbCreateSchema,
     BidDocumentIcbUpdateSchema,
+    GlobalTenderEnquiryCreateSchema,
+    GlobalTenderEnquiryUpdateSchema,
     LatestBidDocumentIcbQuerySchema,
     LatestBidDocumentIcbResponseSchema,
     BidDocumentLteCreateSchema,
@@ -131,6 +143,33 @@ bid_document_icb_bp = Blueprint(
 )
 
 
+# 7. Form 37: Global Tender Enquiry (GTE)
+global_tender_enquiries_bp = Blueprint(
+    "global_tender_enquiries",
+    __name__,
+    url_prefix="/api/v1/global-tender-enquiries",
+    description="Global Tender Enquiries APIs",
+)
+
+
+# 8. Form 38: Bid Document GTE
+bid_document_gte_bp = Blueprint(
+    "bid_document_gte",
+    __name__,
+    url_prefix="/api/v1/bid-document-gte",
+    description="Bid Document GTE APIs",
+)
+
+
+# 9. Form 39: Bid Document EOI
+bid_document_eoi_bp = Blueprint(
+    "bid_document_eoi",
+    __name__,
+    url_prefix="/api/v1/bid-document-eoi",
+    description="Bid Document EOI APIs",
+)
+
+
 EXTRA_BLUEPRINTS = [
     bid_document_techno_commercial_bp,
     techno_commercial_tender_bp,
@@ -139,6 +178,9 @@ EXTRA_BLUEPRINTS = [
     bid_document_ste_bp,
     international_competitive_biddings_bp,
     bid_document_icb_bp,
+    global_tender_enquiries_bp,
+    bid_document_gte_bp,
+    bid_document_eoi_bp,
 ]
 
 
@@ -295,7 +337,6 @@ def _sync_step(project_id: int, form_code: str, status: str, data_dict: dict):
                 step.completed_at = datetime.utcnow()
             s_data = dict(step.data or {}) if isinstance(step.data, dict) else {}
             s_data.update(_make_json_serializable(data_dict) or {})
-            s_data["_is_attached"] = True
             s_data["_synced_from_record"] = True
             step.data = s_data
             db.session.commit()
@@ -2231,4 +2272,556 @@ for bp in (bid_document_icb_bp,):
     bp.route("", methods=["POST"])(bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_create_bid_doc_icb)))
     bp.route("/<int:rec_id>", methods=["PATCH", "PUT"])(bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_update_bid_doc_icb)))
     bp.route("/<int:rec_id>", methods=["DELETE"])(bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_delete_bid_doc_icb)))
+
+
+# =========================================================================
+# 7. GLOBAL TENDER ENQUIRY (FORM_37_GTE)
+# =========================================================================
+def _serialize_global_tender_enquiry(rec: GlobalTenderEnquiry) -> dict:
+    atts = _serialize_attachments("global_tender_enquiry", rec.id)
+    remarks = get_step_remarks_for_response(
+        rec.project_id,
+        _get_step_num_for_form(rec.project_id, ["FORM_37_GTE"], default=37),
+        fallback_raw=rec.remark,
+        entity_id=rec.id,
+    )
+    return {
+        "id": rec.id,
+        "project_id": rec.project_id,
+        "customer_name": rec.customer_name,
+        "tender_title": rec.tender_title,
+        "tender_no": rec.tender_no,
+        "tender_issue_date": rec.tender_issue_date.isoformat() if rec.tender_issue_date else None,
+        "closing_date_time": rec.closing_date_time.isoformat() if rec.closing_date_time else None,
+        "opening_date_time": rec.opening_date_time.isoformat() if rec.opening_date_time else None,
+        "tender_fee": float(rec.tender_fee) if rec.tender_fee is not None else None,
+        "emd": float(rec.emd) if rec.emd is not None else None,
+        "mode_of_submission": rec.mode_of_submission,
+        "validity": rec.validity,
+        "delivery_terms": rec.delivery_terms,
+        "delivery_period": rec.delivery_period,
+        "payment_terms": rec.payment_terms,
+        "warranty_period": rec.warranty_period,
+        "currency": rec.currency,
+        "remark": rec.remark,
+        "remarks": remarks,
+        "status": rec.status or "completed",
+        "form_code": rec.form_code or "FORM_37_GTE",
+        "items": [
+            {
+                "id": it.id,
+                "sr_no": it.sr_no,
+                "description": it.description,
+                "unit": it.unit,
+                "quantity": float(it.quantity) if it.quantity is not None else None,
+            }
+            for it in (rec.items or [])
+        ],
+        "attachments": atts,
+        "attachments_count": len(atts),
+        "created_at": rec.created_at.isoformat() if rec.created_at else None,
+        "updated_at": rec.updated_at.isoformat() if rec.updated_at else None,
+    }
+
+
+def _apply_remarks_and_attachments(rec, files, raw_payload, data, entity_type: str, form_code: str, default_step: int, user_id: int):
+    remarks_data = (
+        raw_payload.get("remarks")
+        if "remarks" in raw_payload
+        else (data.pop("remarks", None) if "remarks" in data else data.get("remark"))
+    )
+    if remarks_data:
+        if isinstance(remarks_data, list) and remarks_data:
+            first_rem = remarks_data[0]
+            rec.remark = first_rem.get("remark") if isinstance(first_rem, dict) else str(first_rem)
+        elif isinstance(remarks_data, str):
+            rec.remark = remarks_data
+    _save_attachments(files, entity_type, rec.id, user_id)
+    step_num = _get_step_num_for_form(rec.project_id, [form_code], default=default_step)
+    _save_remarks(rec.project_id, step_num, rec.id, remarks_data, user_id)
+    if step_num != default_step:
+        _save_remarks(rec.project_id, default_step, rec.id, remarks_data, user_id)
+
+
+def handle_create_gte():
+    user_id = _get_user_id()
+    try:
+        raw_payload, files = _extract_payload_and_files()
+        data = GlobalTenderEnquiryCreateSchema().load(raw_payload)
+    except ValidationError as err:
+        return _error("VALIDATION_ERROR", err.messages, 422)
+
+    project = db.session.get(Project, data["project_id"])
+    if not project:
+        return _error("PROJECT_NOT_FOUND", f"Project {data['project_id']} not found.", 404)
+
+    items_data = data.pop("items", None) or []
+    data.pop("remarks", None)
+    data.pop("attachments_count", None)
+    form_code_val = data.pop("form_code", None) or "FORM_37_GTE"
+    status_val = data.pop("status", None) or "completed"
+
+    rec = GlobalTenderEnquiry(
+        **{k: v for k, v in data.items() if hasattr(GlobalTenderEnquiry, k)},
+        form_code=form_code_val,
+        status=status_val,
+    )
+    for it in items_data:
+        rec.items.append(GlobalTenderEnquiryItem(
+            sr_no=it.get("sr_no"),
+            description=it.get("description", ""),
+            unit=it.get("unit"),
+            quantity=it.get("quantity"),
+        ))
+
+    db.session.add(rec)
+    db.session.flush()
+    _apply_remarks_and_attachments(rec, files, raw_payload, data, "global_tender_enquiry", "FORM_37_GTE", 37, user_id)
+    db.session.commit()
+
+    serialized = _serialize_global_tender_enquiry(rec)
+    _sync_step(rec.project_id, rec.form_code or "FORM_37_GTE", rec.status, serialized)
+    return jsonify(serialized), 201
+
+
+def handle_get_gte(rec_id=None):
+    if rec_id is not None:
+        rec = db.session.get(GlobalTenderEnquiry, rec_id)
+        if not rec:
+            return _error("NOT_FOUND", f"GlobalTenderEnquiry {rec_id} not found.", 404)
+        return jsonify(_serialize_global_tender_enquiry(rec)), 200
+    project_id = request.args.get("project_id", type=int)
+    q = GlobalTenderEnquiry.query
+    if project_id:
+        q = q.filter_by(project_id=project_id)
+    records = q.order_by(GlobalTenderEnquiry.id.desc()).all()
+    return jsonify([_serialize_global_tender_enquiry(r) for r in records]), 200
+
+
+def handle_get_latest_gte():
+    project_id = request.args.get("project_id", type=int)
+    q = GlobalTenderEnquiry.query
+    if project_id:
+        q = q.filter_by(project_id=project_id)
+    rec = q.order_by(GlobalTenderEnquiry.id.desc()).first()
+    if not rec:
+        return _error("NOT_FOUND", "Global tender enquiry not found.", 404)
+    return jsonify(_serialize_global_tender_enquiry(rec)), 200
+
+
+def handle_update_gte(rec_id: int):
+    user_id = _get_user_id()
+    rec = db.session.get(GlobalTenderEnquiry, rec_id)
+    if not rec:
+        return _error("NOT_FOUND", f"GlobalTenderEnquiry {rec_id} not found.", 404)
+    try:
+        raw_payload, files = _extract_payload_and_files()
+        data = GlobalTenderEnquiryUpdateSchema().load(raw_payload)
+    except ValidationError as err:
+        return _error("VALIDATION_ERROR", err.messages, 422)
+
+    items_data = data.pop("items", None) if "items" in data else None
+    data.pop("attachments_count", None)
+    for k, v in data.items():
+        if k not in ("remarks", "remark") and hasattr(rec, k):
+            setattr(rec, k, v)
+    if items_data is not None:
+        rec.items.clear()
+        for it in items_data:
+            rec.items.append(GlobalTenderEnquiryItem(
+                sr_no=it.get("sr_no"),
+                description=it.get("description", ""),
+                unit=it.get("unit"),
+                quantity=it.get("quantity"),
+            ))
+    _apply_remarks_and_attachments(rec, files, raw_payload, data, "global_tender_enquiry", "FORM_37_GTE", 37, user_id)
+    db.session.commit()
+    serialized = _serialize_global_tender_enquiry(rec)
+    _sync_step(rec.project_id, rec.form_code or "FORM_37_GTE", rec.status, serialized)
+    return jsonify(serialized), 200
+
+
+def handle_delete_gte(rec_id: int):
+    rec = db.session.get(GlobalTenderEnquiry, rec_id)
+    if not rec:
+        return _error("NOT_FOUND", f"GlobalTenderEnquiry {rec_id} not found.", 404)
+    project_id = rec.project_id
+    for a in list_attachments(entity_type="global_tender_enquiry", entity_id=rec_id):
+        try:
+            delete_attachment(a.id)
+        except Exception:
+            pass
+    db.session.delete(rec)
+    db.session.commit()
+    from app.routes.project_step import sync_project_steps_from_records
+    proj = db.session.get(Project, project_id)
+    if proj:
+        sync_project_steps_from_records(proj)
+    return jsonify({"success": True, "message": "Global Tender Enquiry deleted successfully."}), 200
+
+
+global_tender_enquiries_bp.route("/latest", methods=["GET"])(global_tender_enquiries_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_get_latest_gte)))
+global_tender_enquiries_bp.route("", methods=["GET"])(global_tender_enquiries_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_get_gte)))
+global_tender_enquiries_bp.route("/<int:rec_id>", methods=["GET"])(global_tender_enquiries_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_get_gte)))
+global_tender_enquiries_bp.route("", methods=["POST"])(global_tender_enquiries_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_create_gte)))
+global_tender_enquiries_bp.route("/<int:rec_id>", methods=["PATCH", "PUT"])(global_tender_enquiries_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_update_gte)))
+global_tender_enquiries_bp.route("/<int:rec_id>", methods=["DELETE"])(global_tender_enquiries_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_delete_gte)))
+
+
+# =========================================================================
+# 8. BID DOCUMENT GTE (FORM_38_BID_DOC_GTE)
+# =========================================================================
+def _serialize_bid_doc_gte(rec: BidDocumentGte) -> dict:
+    atts = _serialize_attachments("bid_document_gte", rec.id)
+    remarks = get_step_remarks_for_response(
+        rec.project_id,
+        _get_step_num_for_form(rec.project_id, ["FORM_38_BID_DOC_GTE"], default=38),
+        fallback_raw=rec.remark,
+        entity_id=rec.id,
+    )
+    return {
+        "id": rec.id,
+        "project_id": rec.project_id,
+        "customer_name": rec.customer_name,
+        "tender_title": rec.tender_title,
+        "tender_no": rec.tender_no,
+        "tender_issue_date": rec.tender_issue_date.isoformat() if rec.tender_issue_date else None,
+        "total_no_corrigendum_issued": rec.total_no_corrigendum_issued,
+        "bid_submission_date": rec.bid_submission_date.isoformat() if rec.bid_submission_date else None,
+        "delivery_terms": rec.delivery_terms,
+        "delivery_period": rec.delivery_period,
+        "bid_validity": rec.bid_validity,
+        "payment_terms": rec.payment_terms,
+        "warranty_period": rec.warranty_period,
+        "gst_pct": float(rec.gst_pct) if rec.gst_pct is not None else None,
+        "currency": rec.currency,
+        "total_net_amount": float(rec.total_net_amount) if rec.total_net_amount is not None else None,
+        "total_gross_amount": float(rec.total_gross_amount) if rec.total_gross_amount is not None else None,
+        "gst_amount": float(rec.gst_amount) if rec.gst_amount is not None else None,
+        "total_amount": float(rec.total_amount) if rec.total_amount is not None else None,
+        "remark": rec.remark,
+        "remarks": remarks,
+        "status": rec.status or "completed",
+        "form_code": rec.form_code or "FORM_38_BID_DOC_GTE",
+        "items": [
+            {
+                "id": it.id,
+                "sr_no": it.sr_no,
+                "description": it.description,
+                "hsn_sac": it.hsn_sac,
+                "quantity": float(it.quantity) if it.quantity is not None else None,
+                "unit_price": float(it.unit_price) if it.unit_price is not None else None,
+                "total_amount": float(it.total_amount) if it.total_amount is not None else None,
+            }
+            for it in (rec.items or [])
+        ],
+        "attachments": atts,
+        "attachments_count": len(atts),
+        "created_at": rec.created_at.isoformat() if rec.created_at else None,
+        "updated_at": rec.updated_at.isoformat() if rec.updated_at else None,
+    }
+
+
+def handle_create_bid_doc_gte():
+    user_id = _get_user_id()
+    try:
+        raw_payload, files = _extract_payload_and_files()
+        data = BidDocumentGteCreateSchema().load(raw_payload)
+    except ValidationError as err:
+        return _error("VALIDATION_ERROR", err.messages, 422)
+
+    project = db.session.get(Project, data["project_id"])
+    if not project:
+        return _error("PROJECT_NOT_FOUND", f"Project {data['project_id']} not found.", 404)
+
+    items_data = data.pop("items", None) or []
+    data.pop("remarks", None)
+    data.pop("attachments_count", None)
+    form_code_val = data.pop("form_code", None) or "FORM_38_BID_DOC_GTE"
+    status_val = data.pop("status", None) or "completed"
+
+    rec = BidDocumentGte(
+        **{k: v for k, v in data.items() if hasattr(BidDocumentGte, k)},
+        form_code=form_code_val,
+        status=status_val,
+    )
+    for it in items_data:
+        rec.items.append(BidDocumentGteItem(
+            sr_no=it.get("sr_no"),
+            description=it.get("description", ""),
+            hsn_sac=it.get("hsn_sac"),
+            quantity=it.get("quantity"),
+            unit_price=it.get("unit_price"),
+            total_amount=it.get("total_amount"),
+        ))
+
+    db.session.add(rec)
+    db.session.flush()
+    _apply_remarks_and_attachments(rec, files, raw_payload, data, "bid_document_gte", "FORM_38_BID_DOC_GTE", 38, user_id)
+    db.session.commit()
+
+    serialized = _serialize_bid_doc_gte(rec)
+    _sync_step(rec.project_id, rec.form_code or "FORM_38_BID_DOC_GTE", rec.status, serialized)
+    return jsonify(serialized), 201
+
+
+def handle_get_bid_doc_gte(rec_id=None):
+    if rec_id is not None:
+        rec = db.session.get(BidDocumentGte, rec_id)
+        if not rec:
+            return _error("NOT_FOUND", f"BidDocumentGte {rec_id} not found.", 404)
+        return jsonify(_serialize_bid_doc_gte(rec)), 200
+    project_id = request.args.get("project_id", type=int)
+    q = BidDocumentGte.query
+    if project_id:
+        q = q.filter_by(project_id=project_id)
+    records = q.order_by(BidDocumentGte.id.desc()).all()
+    return jsonify([_serialize_bid_doc_gte(r) for r in records]), 200
+
+
+def handle_get_latest_bid_doc_gte():
+    project_id = request.args.get("project_id", type=int)
+    q = BidDocumentGte.query
+    if project_id:
+        q = q.filter_by(project_id=project_id)
+    rec = q.order_by(BidDocumentGte.id.desc()).first()
+    if not rec:
+        return _error("NOT_FOUND", "Bid document GTE not found.", 404)
+    return jsonify(_serialize_bid_doc_gte(rec)), 200
+
+
+def handle_update_bid_doc_gte(rec_id: int):
+    user_id = _get_user_id()
+    rec = db.session.get(BidDocumentGte, rec_id)
+    if not rec:
+        return _error("NOT_FOUND", f"BidDocumentGte {rec_id} not found.", 404)
+    try:
+        raw_payload, files = _extract_payload_and_files()
+        data = BidDocumentGteUpdateSchema().load(raw_payload)
+    except ValidationError as err:
+        return _error("VALIDATION_ERROR", err.messages, 422)
+
+    items_data = data.pop("items", None) if "items" in data else None
+    data.pop("attachments_count", None)
+    for k, v in data.items():
+        if k not in ("remarks", "remark") and hasattr(rec, k):
+            setattr(rec, k, v)
+    if items_data is not None:
+        rec.items.clear()
+        for it in items_data:
+            rec.items.append(BidDocumentGteItem(
+                sr_no=it.get("sr_no"),
+                description=it.get("description", ""),
+                hsn_sac=it.get("hsn_sac"),
+                quantity=it.get("quantity"),
+                unit_price=it.get("unit_price"),
+                total_amount=it.get("total_amount"),
+            ))
+    _apply_remarks_and_attachments(rec, files, raw_payload, data, "bid_document_gte", "FORM_38_BID_DOC_GTE", 38, user_id)
+    db.session.commit()
+    serialized = _serialize_bid_doc_gte(rec)
+    _sync_step(rec.project_id, rec.form_code or "FORM_38_BID_DOC_GTE", rec.status, serialized)
+    return jsonify(serialized), 200
+
+
+def handle_delete_bid_doc_gte(rec_id: int):
+    rec = db.session.get(BidDocumentGte, rec_id)
+    if not rec:
+        return _error("NOT_FOUND", f"BidDocumentGte {rec_id} not found.", 404)
+    project_id = rec.project_id
+    for a in list_attachments(entity_type="bid_document_gte", entity_id=rec_id):
+        try:
+            delete_attachment(a.id)
+        except Exception:
+            pass
+    db.session.delete(rec)
+    db.session.commit()
+    from app.routes.project_step import sync_project_steps_from_records
+    proj = db.session.get(Project, project_id)
+    if proj:
+        sync_project_steps_from_records(proj)
+    return jsonify({"success": True, "message": "Bid Document GTE deleted successfully."}), 200
+
+
+bid_document_gte_bp.route("/latest", methods=["GET"])(bid_document_gte_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_get_latest_bid_doc_gte)))
+bid_document_gte_bp.route("", methods=["GET"])(bid_document_gte_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_get_bid_doc_gte)))
+bid_document_gte_bp.route("/<int:rec_id>", methods=["GET"])(bid_document_gte_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_get_bid_doc_gte)))
+bid_document_gte_bp.route("", methods=["POST"])(bid_document_gte_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_create_bid_doc_gte)))
+bid_document_gte_bp.route("/<int:rec_id>", methods=["PATCH", "PUT"])(bid_document_gte_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_update_bid_doc_gte)))
+bid_document_gte_bp.route("/<int:rec_id>", methods=["DELETE"])(bid_document_gte_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_delete_bid_doc_gte)))
+
+
+# =========================================================================
+# 9. BID DOCUMENT EOI (FORM_39_BID_DOC_EOI)
+# =========================================================================
+def _serialize_bid_doc_eoi(rec: BidDocumentEoi) -> dict:
+    atts = _serialize_attachments("bid_document_eoi", rec.id)
+    remarks = get_step_remarks_for_response(
+        rec.project_id,
+        _get_step_num_for_form(rec.project_id, ["FORM_39_BID_DOC_EOI"], default=39),
+        fallback_raw=rec.remark,
+        entity_id=rec.id,
+    )
+    return {
+        "id": rec.id,
+        "project_id": rec.project_id,
+        "eoi_title": rec.eoi_title,
+        "eoi_no": rec.eoi_no,
+        "eoi_date": rec.eoi_date.isoformat() if rec.eoi_date else None,
+        "total_no_corrigendum_issued": rec.total_no_corrigendum_issued,
+        "bid_submission_date": rec.bid_submission_date.isoformat() if rec.bid_submission_date else None,
+        "currency": rec.currency,
+        "total_net_amount": float(rec.total_net_amount) if rec.total_net_amount is not None else None,
+        "total_gross_amount": float(rec.total_gross_amount) if rec.total_gross_amount is not None else None,
+        "total_amount": float(rec.total_amount) if rec.total_amount is not None else None,
+        "remark": rec.remark,
+        "remarks": remarks,
+        "status": rec.status or "completed",
+        "form_code": rec.form_code or "FORM_39_BID_DOC_EOI",
+        "items": [
+            {
+                "id": it.id,
+                "sr_no": it.sr_no,
+                "description": it.description,
+                "hsn_sac": it.hsn_sac,
+                "quantity": float(it.quantity) if it.quantity is not None else None,
+                "unit_price": float(it.unit_price) if it.unit_price is not None else None,
+                "total_amount": float(it.total_amount) if it.total_amount is not None else None,
+            }
+            for it in (rec.items or [])
+        ],
+        "attachments": atts,
+        "attachments_count": len(atts),
+        "created_at": rec.created_at.isoformat() if rec.created_at else None,
+        "updated_at": rec.updated_at.isoformat() if rec.updated_at else None,
+    }
+
+
+def handle_create_bid_doc_eoi():
+    user_id = _get_user_id()
+    try:
+        raw_payload, files = _extract_payload_and_files()
+        data = BidDocumentEoiCreateSchema().load(raw_payload)
+    except ValidationError as err:
+        return _error("VALIDATION_ERROR", err.messages, 422)
+
+    project = db.session.get(Project, data["project_id"])
+    if not project:
+        return _error("PROJECT_NOT_FOUND", f"Project {data['project_id']} not found.", 404)
+
+    items_data = data.pop("items", None) or []
+    data.pop("remarks", None)
+    data.pop("attachments_count", None)
+    form_code_val = data.pop("form_code", None) or "FORM_39_BID_DOC_EOI"
+    status_val = data.pop("status", None) or "completed"
+
+    rec = BidDocumentEoi(
+        **{k: v for k, v in data.items() if hasattr(BidDocumentEoi, k)},
+        form_code=form_code_val,
+        status=status_val,
+    )
+    for it in items_data:
+        rec.items.append(BidDocumentEoiItem(
+            sr_no=it.get("sr_no"),
+            description=it.get("description", ""),
+            hsn_sac=it.get("hsn_sac"),
+            quantity=it.get("quantity"),
+            unit_price=it.get("unit_price"),
+            total_amount=it.get("total_amount"),
+        ))
+
+    db.session.add(rec)
+    db.session.flush()
+    _apply_remarks_and_attachments(rec, files, raw_payload, data, "bid_document_eoi", "FORM_39_BID_DOC_EOI", 39, user_id)
+    db.session.commit()
+
+    serialized = _serialize_bid_doc_eoi(rec)
+    _sync_step(rec.project_id, rec.form_code or "FORM_39_BID_DOC_EOI", rec.status, serialized)
+    return jsonify(serialized), 201
+
+
+def handle_get_bid_doc_eoi(rec_id=None):
+    if rec_id is not None:
+        rec = db.session.get(BidDocumentEoi, rec_id)
+        if not rec:
+            return _error("NOT_FOUND", f"BidDocumentEoi {rec_id} not found.", 404)
+        return jsonify(_serialize_bid_doc_eoi(rec)), 200
+    project_id = request.args.get("project_id", type=int)
+    q = BidDocumentEoi.query
+    if project_id:
+        q = q.filter_by(project_id=project_id)
+    records = q.order_by(BidDocumentEoi.id.desc()).all()
+    return jsonify([_serialize_bid_doc_eoi(r) for r in records]), 200
+
+
+def handle_get_latest_bid_doc_eoi():
+    project_id = request.args.get("project_id", type=int)
+    q = BidDocumentEoi.query
+    if project_id:
+        q = q.filter_by(project_id=project_id)
+    rec = q.order_by(BidDocumentEoi.id.desc()).first()
+    if not rec:
+        return _error("NOT_FOUND", "Bid document EOI not found.", 404)
+    return jsonify(_serialize_bid_doc_eoi(rec)), 200
+
+
+def handle_update_bid_doc_eoi(rec_id: int):
+    user_id = _get_user_id()
+    rec = db.session.get(BidDocumentEoi, rec_id)
+    if not rec:
+        return _error("NOT_FOUND", f"BidDocumentEoi {rec_id} not found.", 404)
+    try:
+        raw_payload, files = _extract_payload_and_files()
+        data = BidDocumentEoiUpdateSchema().load(raw_payload)
+    except ValidationError as err:
+        return _error("VALIDATION_ERROR", err.messages, 422)
+
+    items_data = data.pop("items", None) if "items" in data else None
+    data.pop("attachments_count", None)
+    for k, v in data.items():
+        if k not in ("remarks", "remark") and hasattr(rec, k):
+            setattr(rec, k, v)
+    if items_data is not None:
+        rec.items.clear()
+        for it in items_data:
+            rec.items.append(BidDocumentEoiItem(
+                sr_no=it.get("sr_no"),
+                description=it.get("description", ""),
+                hsn_sac=it.get("hsn_sac"),
+                quantity=it.get("quantity"),
+                unit_price=it.get("unit_price"),
+                total_amount=it.get("total_amount"),
+            ))
+    _apply_remarks_and_attachments(rec, files, raw_payload, data, "bid_document_eoi", "FORM_39_BID_DOC_EOI", 39, user_id)
+    db.session.commit()
+    serialized = _serialize_bid_doc_eoi(rec)
+    _sync_step(rec.project_id, rec.form_code or "FORM_39_BID_DOC_EOI", rec.status, serialized)
+    return jsonify(serialized), 200
+
+
+def handle_delete_bid_doc_eoi(rec_id: int):
+    rec = db.session.get(BidDocumentEoi, rec_id)
+    if not rec:
+        return _error("NOT_FOUND", f"BidDocumentEoi {rec_id} not found.", 404)
+    project_id = rec.project_id
+    for a in list_attachments(entity_type="bid_document_eoi", entity_id=rec_id):
+        try:
+            delete_attachment(a.id)
+        except Exception:
+            pass
+    db.session.delete(rec)
+    db.session.commit()
+    from app.routes.project_step import sync_project_steps_from_records
+    proj = db.session.get(Project, project_id)
+    if proj:
+        sync_project_steps_from_records(proj)
+    return jsonify({"success": True, "message": "Bid Document EOI deleted successfully."}), 200
+
+
+bid_document_eoi_bp.route("/latest", methods=["GET"])(bid_document_eoi_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_get_latest_bid_doc_eoi)))
+bid_document_eoi_bp.route("", methods=["GET"])(bid_document_eoi_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_get_bid_doc_eoi)))
+bid_document_eoi_bp.route("/<int:rec_id>", methods=["GET"])(bid_document_eoi_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_get_bid_doc_eoi)))
+bid_document_eoi_bp.route("", methods=["POST"])(bid_document_eoi_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_create_bid_doc_eoi)))
+bid_document_eoi_bp.route("/<int:rec_id>", methods=["PATCH", "PUT"])(bid_document_eoi_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_update_bid_doc_eoi)))
+bid_document_eoi_bp.route("/<int:rec_id>", methods=["DELETE"])(bid_document_eoi_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_delete_bid_doc_eoi)))
 

@@ -140,6 +140,9 @@ FORM_STATUS_LABELS = {
     "FORM_34_BID_DOC_STE": "STE Bid Document Submitted",
     "FORM_35_ICB": "ICB Issued",
     "FORM_36_BID_DOC_ICB": "ICB Bid Document Submitted",
+    "FORM_37_GTE": "GTE Issued",
+    "FORM_38_BID_DOC_GTE": "GTE Bid Document Submitted",
+    "FORM_39_BID_DOC_EOI": "EOI Bid Document Submitted",
 }
 
 LABEL_BY_KEY = {

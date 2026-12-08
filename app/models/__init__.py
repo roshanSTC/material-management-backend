@@ -87,6 +87,18 @@ from app.models.bid_document_icb import (
     BidDocumentIcb,
     BidDocumentIcbItem,
 )
+from app.models.global_tender_enquiry import (
+    GlobalTenderEnquiry,
+    GlobalTenderEnquiryItem,
+)
+from app.models.bid_document_gte import (
+    BidDocumentGte,
+    BidDocumentGteItem,
+)
+from app.models.bid_document_eoi import (
+    BidDocumentEoi,
+    BidDocumentEoiItem,
+)
 from app.models.eway_bill import (
     EWayBill,
     EWayBillItem,
@@ -173,6 +185,12 @@ __all__ = [
     "InternationalCompetitiveBiddingItem",
     "BidDocumentIcb",
     "BidDocumentIcbItem",
+    "GlobalTenderEnquiry",
+    "GlobalTenderEnquiryItem",
+    "BidDocumentGte",
+    "BidDocumentGteItem",
+    "BidDocumentEoi",
+    "BidDocumentEoiItem",
     "EWayBill",
     "EWayBillItem",
 ]

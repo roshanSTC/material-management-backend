@@ -25,7 +25,7 @@ class Corrigendum(db.Model):
         nullable=True,
     )
     ref_title = db.Column(
-        db.String(255),
+        db.Text,
         nullable=True,
     )
     issue_date = db.Column(

@@ -14,7 +14,7 @@ class GlobalTenderEnquiry(db.Model):
         index=True,
     )
     customer_name = db.Column(db.String(255), nullable=True)
-    tender_title = db.Column(db.String(255), nullable=True)
+    tender_title = db.Column(db.Text, nullable=True)
     tender_no = db.Column(db.String(100), nullable=True)
     tender_issue_date = db.Column(db.Date, nullable=True)
     closing_date_time = db.Column(db.DateTime, nullable=True)

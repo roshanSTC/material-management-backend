@@ -13,7 +13,7 @@ class BidDocumentEoi(db.Model):
         nullable=False,
         index=True,
     )
-    eoi_title = db.Column(db.String(255), nullable=True)
+    eoi_title = db.Column(db.Text, nullable=True)
     eoi_no = db.Column(db.String(100), nullable=True)
     eoi_date = db.Column(db.Date, nullable=True)
     total_no_corrigendum_issued = db.Column(db.Integer, default=0, nullable=True)

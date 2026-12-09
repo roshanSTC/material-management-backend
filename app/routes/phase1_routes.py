@@ -661,13 +661,27 @@ for bp in (pqb_bid_document_bp, pqb_bid_document_singular_bp):
 # 3. CORRIGENDUM (FORM_03_CORRIGENDUM)
 # =========================================================================
 def _get_corrigendum_baseline_snapshot(project_id: int) -> dict | None:
-    """Return the latest preceding tender/enquiry snapshot for a project, or None."""
+    """Return the latest preceding tender/enquiry or bid-document snapshot for a project, or None."""
     import json
-    from app.models import GlobalTenderEnquiry
+    from app.models import (
+        BidDocumentEoi,
+        BidDocumentGte,
+        BidDocumentIcb,
+        BidDocumentLte,
+        BidDocumentSte,
+        BidDocumentTechnoCommercial,
+        GlobalTenderEnquiry,
+    )
     from app.models.techno_commercial_tender import TechnoCommercialTender
     from app.models.international_competitive_bidding import InternationalCompetitiveBidding
     from app.models.customer_tender import CustomerTender
     from app.routes.phase1_extra_routes import (
+        _serialize_bid_doc_eoi,
+        _serialize_bid_doc_gte,
+        _serialize_bid_doc_icb,
+        _serialize_bid_doc_lte,
+        _serialize_bid_doc_ste,
+        _serialize_bid_doc_techno_commercial,
         _serialize_global_tender_enquiry,
         _serialize_techno_commercial_tender,
         _serialize_international_competitive_bidding,
@@ -691,9 +705,17 @@ def _get_corrigendum_baseline_snapshot(project_id: int) -> dict | None:
     if gte_rec:
         candidates.append((_ts(gte_rec), gte_rec.id, gte_rec.form_code or "FORM_37_GTE", "Global Tender Enquiry (GTE)", _serialize_global_tender_enquiry(gte_rec)))
 
-    lte_rec = _latest(LimitedTenderEnquiry)
-    if lte_rec:
-        candidates.append((_ts(lte_rec), lte_rec.id, "FORM_04_LTE", "Limited Tender Enquiry (LTE)", _serialize_lte(lte_rec)))
+    bid_gte_rec = _latest(BidDocumentGte)
+    if bid_gte_rec:
+        candidates.append((_ts(bid_gte_rec), bid_gte_rec.id, bid_gte_rec.form_code or "FORM_38_BID_DOC_GTE", "Bid Document - GTE", _serialize_bid_doc_gte(bid_gte_rec)))
+
+    icb_rec = _latest(InternationalCompetitiveBidding)
+    if icb_rec:
+        candidates.append((_ts(icb_rec), icb_rec.id, "FORM_35_ICB", "International Competitive Bidding (ICB)", _serialize_international_competitive_bidding(icb_rec)))
+
+    bid_icb_rec = _latest(BidDocumentIcb)
+    if bid_icb_rec:
+        candidates.append((_ts(bid_icb_rec), bid_icb_rec.id, bid_icb_rec.form_code or "FORM_36_BID_DOC_ICB", "Bid Document - ICB", _serialize_bid_doc_icb(bid_icb_rec)))
 
     tct_rec = _latest(TechnoCommercialTender)
     if tct_rec:
@@ -701,9 +723,21 @@ def _get_corrigendum_baseline_snapshot(project_id: int) -> dict | None:
         sname = "Single Tender Enquiry (STE)" if "33" in fcode or "STE" in fcode else "Techno Commercial Tender"
         candidates.append((_ts(tct_rec), tct_rec.id, fcode, sname, _serialize_techno_commercial_tender(tct_rec)))
 
-    icb_rec = _latest(InternationalCompetitiveBidding)
-    if icb_rec:
-        candidates.append((_ts(icb_rec), icb_rec.id, "FORM_35_ICB", "International Competitive Bidding (ICB)", _serialize_international_competitive_bidding(icb_rec)))
+    bid_tct_rec = _latest(BidDocumentTechnoCommercial)
+    if bid_tct_rec:
+        candidates.append((_ts(bid_tct_rec), bid_tct_rec.id, bid_tct_rec.form_code or "FORM_29_BID_DOC_TECHNO_COMMERCIAL", "Bid Document - Techno-Commercial Tender", _serialize_bid_doc_techno_commercial(bid_tct_rec)))
+
+    bid_ste_rec = _latest(BidDocumentSte)
+    if bid_ste_rec:
+        candidates.append((_ts(bid_ste_rec), bid_ste_rec.id, bid_ste_rec.form_code or "FORM_34_BID_DOC_STE", "Bid Document - STE", _serialize_bid_doc_ste(bid_ste_rec)))
+
+    lte_rec = _latest(LimitedTenderEnquiry)
+    if lte_rec:
+        candidates.append((_ts(lte_rec), lte_rec.id, "FORM_04_LTE", "Limited Tender Enquiry (LTE)", _serialize_lte(lte_rec)))
+
+    bid_lte_rec = _latest(BidDocumentLte)
+    if bid_lte_rec:
+        candidates.append((_ts(bid_lte_rec), bid_lte_rec.id, bid_lte_rec.form_code or "FORM_31_BID_DOC_LTE", "Bid Document - LTE", _serialize_bid_doc_lte(bid_lte_rec)))
 
     pac_rec = _latest(CustomerTender)
     if pac_rec:
@@ -713,9 +747,17 @@ def _get_corrigendum_baseline_snapshot(project_id: int) -> dict | None:
     if eoi_rec:
         candidates.append((_ts(eoi_rec), eoi_rec.id, "FORM_07_EOI", "Expression of Interest (EOI)", _serialize_eoi(eoi_rec)))
 
+    bid_eoi_rec = _latest(BidDocumentEoi)
+    if bid_eoi_rec:
+        candidates.append((_ts(bid_eoi_rec), bid_eoi_rec.id, bid_eoi_rec.form_code or "FORM_39_BID_DOC_EOI", "Bid Document - EOI", _serialize_bid_doc_eoi(bid_eoi_rec)))
+
     pqb_rec = _latest(PreQualificationBid)
     if pqb_rec:
         candidates.append((_ts(pqb_rec), pqb_rec.id, "FORM_01_PQB", "National Pre-Qualification Bid (PQB)", _serialize_pqb(pqb_rec)))
+
+    pqb_doc_rec = _latest(PqbBidDocument)
+    if pqb_doc_rec:
+        candidates.append((_ts(pqb_doc_rec), pqb_doc_rec.id, "FORM_02_PQB_BID_DOCUMENT", "Bid Document - PQB", _serialize_pqb_doc(pqb_doc_rec)))
 
     if not candidates:
         return None
@@ -744,18 +786,19 @@ def _create_corrigendum_audit_remark(rec, changed_fields: list[str], user_id: in
 def _serialize_corrigendum(rec):
     items_list = []
     if hasattr(rec, "items") and rec.items:
-        items_list = [
-            {
+        for it in rec.items:
+            item_dict = {
                 "id": it.id,
                 "sr_no": it.sr_no,
-                "as_per_tender_doc": it.as_per_tender_doc or "",
-                "as_per_corrigendum": it.as_per_corrigendum or "",
                 "description": it.description or it.as_per_corrigendum or it.as_per_tender_doc or "",
                 "unit": it.unit,
                 "quantity": float(it.quantity) if it.quantity is not None else None,
             }
-            for it in rec.items
-        ]
+            if it.as_per_tender_doc:
+                item_dict["as_per_tender_doc"] = it.as_per_tender_doc
+            if it.as_per_corrigendum:
+                item_dict["as_per_corrigendum"] = it.as_per_corrigendum
+            items_list.append(item_dict)
     return {
         "id": rec.id,
         "project_id": rec.project_id,

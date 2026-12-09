@@ -660,6 +660,76 @@ for bp in (pqb_bid_document_bp, pqb_bid_document_singular_bp):
 # =========================================================================
 # 3. CORRIGENDUM (FORM_03_CORRIGENDUM)
 # =========================================================================
+def _get_corrigendum_baseline_snapshot(project_id: int) -> dict | None:
+    """Return the latest preceding tender/enquiry snapshot for a project, or None."""
+    import json
+    from app.models.techno_commercial_tender import TechnoCommercialTender
+    from app.models.international_competitive_bidding import InternationalCompetitiveBidding
+    from app.models.customer_tender import CustomerTender
+    from app.routes.phase1_extra_routes import (
+        _serialize_techno_commercial_tender,
+        _serialize_international_competitive_bidding,
+    )
+    from app.routes.customer_tender import _customer_tender_response
+
+    candidates = []
+
+    lte_rec = LimitedTenderEnquiry.query.filter_by(project_id=project_id).order_by(LimitedTenderEnquiry.id.desc()).first()
+    if lte_rec:
+        t = lte_rec.updated_at or lte_rec.created_at or datetime.min
+        candidates.append((t, "FORM_04_LTE", "Limited Tender Enquiry (LTE)", _serialize_lte(lte_rec)))
+
+    tct_rec = TechnoCommercialTender.query.filter_by(project_id=project_id).order_by(TechnoCommercialTender.id.desc()).first()
+    if tct_rec:
+        t = tct_rec.updated_at or tct_rec.created_at or datetime.min
+        fcode = tct_rec.form_code or "FORM_30_TECHNO_COMMERCIAL_TENDER"
+        sname = "Single Tender Enquiry (STE)" if "33" in fcode or "STE" in fcode else "Techno Commercial Tender"
+        candidates.append((t, fcode, sname, _serialize_techno_commercial_tender(tct_rec)))
+
+    icb_rec = InternationalCompetitiveBidding.query.filter_by(project_id=project_id).order_by(InternationalCompetitiveBidding.id.desc()).first()
+    if icb_rec:
+        t = icb_rec.updated_at or icb_rec.created_at or datetime.min
+        candidates.append((t, "FORM_35_ICB", "International Competitive Bidding (ICB)", _serialize_international_competitive_bidding(icb_rec)))
+
+    pac_rec = CustomerTender.query.filter_by(project_id=project_id).order_by(CustomerTender.id.desc()).first()
+    if pac_rec:
+        t = pac_rec.updated_at or pac_rec.created_at or datetime.min
+        candidates.append((t, "FORM_13_PAC_TENDER", "PAC Tender", _customer_tender_response(pac_rec)))
+
+    eoi_rec = ExpressionOfInterest.query.filter_by(project_id=project_id).order_by(ExpressionOfInterest.id.desc()).first()
+    if eoi_rec:
+        t = eoi_rec.updated_at or eoi_rec.created_at or datetime.min
+        candidates.append((t, "FORM_07_EOI", "Expression of Interest (EOI)", _serialize_eoi(eoi_rec)))
+
+    pqb_rec = PreQualificationBid.query.filter_by(project_id=project_id).order_by(PreQualificationBid.id.desc()).first()
+    if pqb_rec:
+        t = pqb_rec.updated_at or pqb_rec.created_at or datetime.min
+        candidates.append((t, "FORM_01_PQB", "National Pre-Qualification Bid (PQB)", _serialize_pqb(pqb_rec)))
+
+    if not candidates:
+        return None
+
+    candidates.sort(key=lambda c: c[0], reverse=True)
+    _, best_fcode, best_sname, best_data = candidates[0]
+    best_data["form_code"] = best_fcode
+    best_data["step_name"] = best_sname
+    return json.loads(json.dumps(best_data, default=str))
+
+
+def _create_corrigendum_audit_remark(rec, changed_fields: list[str], user_id: int | None, action: str) -> None:
+    if not changed_fields:
+        return
+    from app.repositories.step_remark_repository import create_remark
+    summary = ", ".join(changed_fields)
+    create_remark(
+        project_id=rec.project_id,
+        step_number=3,
+        remark=f"Corrigendum {rec.corrigendum_no} {action}: {summary}",
+        user_id=user_id,
+        entity_id=rec.id,
+    )
+
+
 def _serialize_corrigendum(rec):
     items_list = []
     if hasattr(rec, "items") and rec.items:
@@ -693,6 +763,7 @@ def _serialize_corrigendum(rec):
         "remark": rec.remark,
         "remarks": get_step_remarks_for_response(rec.project_id, 3, fallback_raw=rec.remark, entity_id=rec.id),
         "attachments": _serialize_attachments("corrigendum", rec.id),
+        "tender_snapshot": rec.tender_snapshot if rec.tender_snapshot is not None else _get_corrigendum_baseline_snapshot(rec.project_id),
         "created_at": rec.created_at.isoformat() if rec.created_at else None,
         "updated_at": rec.updated_at.isoformat() if rec.updated_at else None,
     }
@@ -741,6 +812,9 @@ def create_corrigendum():
     remarks_data = data.pop("remarks", None) or data.get("remark")
 
     rec = Corrigendum(**{k: v for k, v in data.items() if hasattr(Corrigendum, k)})
+    if rec.tender_snapshot is None:
+        rec.tender_snapshot = _get_corrigendum_baseline_snapshot(rec.project_id)
+
     for it in items_data:
         rec.items.append(CorrigendumItem(
             sr_no=it.get("sr_no"),
@@ -755,12 +829,29 @@ def create_corrigendum():
     db.session.flush()
 
     _save_attachments(files, "corrigendum", rec.id, user_id)
-    _save_remarks(rec.project_id, 3, rec.id, remarks_data, user_id)
+    if remarks_data:
+        _save_remarks(rec.project_id, 3, rec.id, remarks_data, user_id)
+    else:
+        tracked = (
+            "closing_date_time",
+            "opening_date_time",
+            "payment_terms",
+            "emd",
+            "delivery_schedule",
+            "tender_fee",
+            "technical_specifications",
+        )
+        changed = [f for f in tracked if getattr(rec, f) not in (None, "")]
+        if items_data:
+            changed.append("items")
+        _create_corrigendum_audit_remark(rec, changed, user_id, "created")
+
     db.session.commit()
     return jsonify(_serialize_corrigendum(rec)), 201
 
 
 @corrigendum_bp.patch("/<int:rec_id>")
+@corrigendum_bp.put("/<int:rec_id>")
 @corrigendum_bp.doc(security=[{"BearerAuth": []}])
 @jwt_required()
 def update_corrigendum(rec_id):
@@ -778,11 +869,16 @@ def update_corrigendum(rec_id):
     items_data = data.pop("items", None) if "items" in data else None
     remarks_data = data.pop("remarks", None) if "remarks" in data else data.get("remark")
 
+    ignored_audit = {"status", "form_code", "attachments_count", "tender_snapshot"}
+    changed_fields = []
     for k, v in data.items():
         if hasattr(rec, k):
+            if k not in ignored_audit and getattr(rec, k) != v:
+                changed_fields.append(k)
             setattr(rec, k, v)
 
     if items_data is not None:
+        changed_fields.append("items")
         rec.items.clear()
         for it in items_data:
             rec.items.append(CorrigendumItem(
@@ -795,8 +891,10 @@ def update_corrigendum(rec_id):
             ))
 
     _save_attachments(files, "corrigendum", rec.id, user_id)
-    if remarks_data is not None:
+    if remarks_data:
         _save_remarks(rec.project_id, 3, rec.id, remarks_data, user_id)
+    elif changed_fields:
+        _create_corrigendum_audit_remark(rec, changed_fields, user_id, "updated")
 
     rec.updated_at = datetime.utcnow()
     db.session.commit()
@@ -856,63 +954,11 @@ def get_corrigendum_latest_tender():
     if not project_id:
         return _error("PROJECT_ID_REQUIRED", "project_id query parameter is required.", 400)
 
-    from app.models.techno_commercial_tender import TechnoCommercialTender
-    from app.models.international_competitive_bidding import InternationalCompetitiveBidding
-    from app.models.customer_tender import CustomerTender
-    from app.routes.phase1_extra_routes import (
-        _serialize_techno_commercial_tender,
-        _serialize_international_competitive_bidding,
-    )
-    from app.routes.customer_tender import _customer_tender_response
-
-    candidates = []
-
-    # 1. Limited Tender Enquiry (LTE)
-    lte_rec = LimitedTenderEnquiry.query.filter_by(project_id=project_id).order_by(LimitedTenderEnquiry.id.desc()).first()
-    if lte_rec:
-        t = lte_rec.updated_at or lte_rec.created_at or datetime.min
-        candidates.append((t, "FORM_04_LTE", "Limited Tender Enquiry (LTE)", _serialize_lte(lte_rec)))
-
-    # 2. Techno Commercial Tender / STE
-    tct_rec = TechnoCommercialTender.query.filter_by(project_id=project_id).order_by(TechnoCommercialTender.id.desc()).first()
-    if tct_rec:
-        t = tct_rec.updated_at or tct_rec.created_at or datetime.min
-        fcode = tct_rec.form_code or "FORM_30_TECHNO_COMMERCIAL_TENDER"
-        sname = "Single Tender Enquiry (STE)" if "33" in fcode or "STE" in fcode else "Techno Commercial Tender"
-        candidates.append((t, fcode, sname, _serialize_techno_commercial_tender(tct_rec)))
-
-    # 3. International Competitive Bidding (ICB)
-    icb_rec = InternationalCompetitiveBidding.query.filter_by(project_id=project_id).order_by(InternationalCompetitiveBidding.id.desc()).first()
-    if icb_rec:
-        t = icb_rec.updated_at or icb_rec.created_at or datetime.min
-        candidates.append((t, "FORM_35_ICB", "International Competitive Bidding (ICB)", _serialize_international_competitive_bidding(icb_rec)))
-
-    # 4. PAC Tender
-    pac_rec = CustomerTender.query.filter_by(project_id=project_id).order_by(CustomerTender.id.desc()).first()
-    if pac_rec:
-        t = pac_rec.updated_at or pac_rec.created_at or datetime.min
-        candidates.append((t, "FORM_13_PAC_TENDER", "PAC Tender", _customer_tender_response(pac_rec)))
-
-    # 5. Expression of Interest (EOI)
-    eoi_rec = ExpressionOfInterest.query.filter_by(project_id=project_id).order_by(ExpressionOfInterest.id.desc()).first()
-    if eoi_rec:
-        t = eoi_rec.updated_at or eoi_rec.created_at or datetime.min
-        candidates.append((t, "FORM_07_EOI", "Expression of Interest (EOI)", _serialize_eoi(eoi_rec)))
-
-    # 6. National Pre-Qualification Bid (PQB)
-    pqb_rec = PreQualificationBid.query.filter_by(project_id=project_id).order_by(PreQualificationBid.id.desc()).first()
-    if pqb_rec:
-        t = pqb_rec.updated_at or pqb_rec.created_at or datetime.min
-        candidates.append((t, "FORM_01_PQB", "National Pre-Qualification Bid (PQB)", _serialize_pqb(pqb_rec)))
-
-    if not candidates:
+    snapshot = _get_corrigendum_baseline_snapshot(project_id)
+    if not snapshot:
         return _error("NOT_FOUND", f"No preceding tender/enquiry records found for project {project_id}.", 404)
 
-    candidates.sort(key=lambda c: c[0], reverse=True)
-    _, best_fcode, best_sname, best_data = candidates[0]
-    best_data["form_code"] = best_fcode
-    best_data["step_name"] = best_sname
-    return jsonify(best_data), 200
+    return jsonify(snapshot), 200
 
 
 # Wire Corrigendum Blueprints

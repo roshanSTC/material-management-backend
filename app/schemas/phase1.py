@@ -243,6 +243,7 @@ class CorrigendumCreateSchema(BasePhase1Schema):
     status = fields.Str(allow_none=True)
     form_code = fields.Str(allow_none=True)
     attachments_count = FlexibleInt(allow_none=True)
+    tender_snapshot = fields.Raw(allow_none=True)
     items = fields.List(fields.Nested(CorrigendumItemSchema), allow_none=True)
 
 
@@ -262,6 +263,7 @@ class CorrigendumUpdateSchema(BasePhase1Schema):
     status = fields.Str(allow_none=True)
     form_code = fields.Str(allow_none=True)
     attachments_count = FlexibleInt(allow_none=True)
+    tender_snapshot = fields.Raw(allow_none=True)
     items = fields.List(fields.Nested(CorrigendumItemSchema), allow_none=True)
 
 
@@ -286,6 +288,7 @@ class LatestCorrigendumResponseSchema(BasePhase1Schema):
     items = fields.List(fields.Nested(CorrigendumItemSchema), allow_none=True)
     remarks = fields.Raw(allow_none=True)
     attachments = fields.List(fields.Raw(), allow_none=True)
+    tender_snapshot = fields.Raw(allow_none=True)
     created_at = fields.Str(allow_none=True)
     updated_at = fields.Str(allow_none=True)
 

@@ -64,6 +64,10 @@ class Corrigendum(db.Model):
         db.Text,
         nullable=True,
     )
+    tender_snapshot = db.Column(
+        db.JSON,
+        nullable=True,
+    )
     created_at = db.Column(
         db.DateTime,
         nullable=False,

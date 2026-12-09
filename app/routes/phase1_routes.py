@@ -769,20 +769,6 @@ def _get_corrigendum_baseline_snapshot(project_id: int) -> dict | None:
     return json.loads(json.dumps(best_data, default=str))
 
 
-def _create_corrigendum_audit_remark(rec, changed_fields: list[str], user_id: int | None, action: str) -> None:
-    if not changed_fields:
-        return
-    from app.repositories.step_remark_repository import create_remark
-    summary = ", ".join(changed_fields)
-    create_remark(
-        project_id=rec.project_id,
-        step_number=3,
-        remark=f"Corrigendum {rec.corrigendum_no} {action}: {summary}",
-        user_id=user_id,
-        entity_id=rec.id,
-    )
-
-
 def _serialize_corrigendum(rec):
     items_list = []
     if hasattr(rec, "items") and rec.items:
@@ -883,22 +869,7 @@ def create_corrigendum():
     db.session.flush()
 
     _save_attachments(files, "corrigendum", rec.id, user_id)
-    if remarks_data:
-        _save_remarks(rec.project_id, 3, rec.id, remarks_data, user_id)
-    else:
-        tracked = (
-            "closing_date_time",
-            "opening_date_time",
-            "payment_terms",
-            "emd",
-            "delivery_schedule",
-            "tender_fee",
-            "technical_specifications",
-        )
-        changed = [f for f in tracked if getattr(rec, f) not in (None, "")]
-        if items_data:
-            changed.append("items")
-        _create_corrigendum_audit_remark(rec, changed, user_id, "created")
+    _save_remarks(rec.project_id, 3, rec.id, remarks_data, user_id)
 
     db.session.commit()
     return jsonify(_serialize_corrigendum(rec)), 201
@@ -923,16 +894,11 @@ def update_corrigendum(rec_id):
     items_data = data.pop("items", None) if "items" in data else None
     remarks_data = data.pop("remarks", None) if "remarks" in data else data.get("remark")
 
-    ignored_audit = {"status", "form_code", "attachments_count", "tender_snapshot"}
-    changed_fields = []
     for k, v in data.items():
         if hasattr(rec, k):
-            if k not in ignored_audit and getattr(rec, k) != v:
-                changed_fields.append(k)
             setattr(rec, k, v)
 
     if items_data is not None:
-        changed_fields.append("items")
         rec.items.clear()
         for it in items_data:
             rec.items.append(CorrigendumItem(
@@ -945,10 +911,8 @@ def update_corrigendum(rec_id):
             ))
 
     _save_attachments(files, "corrigendum", rec.id, user_id)
-    if remarks_data:
+    if remarks_data is not None:
         _save_remarks(rec.project_id, 3, rec.id, remarks_data, user_id)
-    elif changed_fields:
-        _create_corrigendum_audit_remark(rec, changed_fields, user_id, "updated")
 
     rec.updated_at = datetime.utcnow()
     db.session.commit()

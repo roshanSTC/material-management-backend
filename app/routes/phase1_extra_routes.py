@@ -877,6 +877,16 @@ def handle_get_latest_techno_commercial_tender(args=None):
             "tender_no": rec.tender_no,
             "tender_title": rec.tender_title,
             "tender_issue_date": issue_date,
+            "items": [
+                {
+                    "id": it.id,
+                    "sr_no": it.sr_no,
+                    "description": it.description,
+                    "unit": it.unit,
+                    "quantity": float(it.quantity) if it.quantity is not None else None,
+                }
+                for it in (rec.items or [])
+            ],
         }), 200
 
     return jsonify(_serialize_techno_commercial_tender(rec)), 200

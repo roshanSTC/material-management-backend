@@ -1,5 +1,6 @@
 from datetime import date, datetime
 from marshmallow import EXCLUDE, Schema, ValidationError, fields
+from app.schemas.common import FlexibleString
 
 
 class FlexibleDate(fields.Field):
@@ -220,6 +221,9 @@ class CorrigendumItemSchema(BasePhase1Schema):
     sr_no = FlexibleInt(allow_none=True)
     as_per_tender_doc = fields.Str(required=False, allow_none=True)
     as_per_corrigendum = fields.Str(required=False, allow_none=True)
+    description = fields.Str(required=False, allow_none=True)
+    unit = fields.Str(required=False, allow_none=True)
+    quantity = FlexibleFloat(allow_none=True)
 
 
 class CorrigendumCreateSchema(BasePhase1Schema):
@@ -228,6 +232,13 @@ class CorrigendumCreateSchema(BasePhase1Schema):
     against_ref_no = fields.Str(allow_none=True)
     ref_title = fields.Str(allow_none=True)
     issue_date = FlexibleDate(allow_none=True)
+    closing_date_time = FlexibleDateTime(allow_none=True)
+    opening_date_time = FlexibleDateTime(allow_none=True)
+    payment_terms = FlexibleString(allow_none=True)
+    emd = FlexibleString(allow_none=True)
+    delivery_schedule = FlexibleString(allow_none=True)
+    tender_fee = FlexibleString(allow_none=True)
+    technical_specifications = FlexibleString(allow_none=True)
     remarks = fields.Raw(allow_none=True)
     status = fields.Str(allow_none=True)
     form_code = fields.Str(allow_none=True)
@@ -240,6 +251,13 @@ class CorrigendumUpdateSchema(BasePhase1Schema):
     against_ref_no = fields.Str(allow_none=True)
     ref_title = fields.Str(allow_none=True)
     issue_date = FlexibleDate(allow_none=True)
+    closing_date_time = FlexibleDateTime(allow_none=True)
+    opening_date_time = FlexibleDateTime(allow_none=True)
+    payment_terms = FlexibleString(allow_none=True)
+    emd = FlexibleString(allow_none=True)
+    delivery_schedule = FlexibleString(allow_none=True)
+    tender_fee = FlexibleString(allow_none=True)
+    technical_specifications = FlexibleString(allow_none=True)
     remarks = fields.Raw(allow_none=True)
     status = fields.Str(allow_none=True)
     form_code = fields.Str(allow_none=True)
@@ -258,6 +276,13 @@ class LatestCorrigendumResponseSchema(BasePhase1Schema):
     against_ref_no = fields.Str(allow_none=True)
     ref_title = fields.Str(allow_none=True)
     issue_date = fields.Str(allow_none=True)
+    closing_date_time = fields.Str(allow_none=True)
+    opening_date_time = fields.Str(allow_none=True)
+    payment_terms = fields.Str(allow_none=True)
+    emd = fields.Str(allow_none=True)
+    delivery_schedule = fields.Str(allow_none=True)
+    tender_fee = fields.Str(allow_none=True)
+    technical_specifications = fields.Str(allow_none=True)
     items = fields.List(fields.Nested(CorrigendumItemSchema), allow_none=True)
     remarks = fields.Raw(allow_none=True)
     attachments = fields.List(fields.Raw(), allow_none=True)
@@ -583,6 +608,7 @@ class LatestTechnoCommercialTenderResponseSchema(BasePhase1Schema):
     tender_no = fields.Str(allow_none=True)
     tender_title = fields.Str(allow_none=True)
     tender_issue_date = fields.Str(allow_none=True)
+    items = fields.List(fields.Nested(TechnoCommercialTenderItemSchema), allow_none=True)
 
 
 LatestPacTenderQuerySchema = LatestTenderEnquiryQuerySchema

@@ -669,7 +669,9 @@ def _serialize_corrigendum(rec):
                 "sr_no": it.sr_no,
                 "as_per_tender_doc": it.as_per_tender_doc or "",
                 "as_per_corrigendum": it.as_per_corrigendum or "",
-                "description": it.as_per_corrigendum or it.as_per_tender_doc or "",
+                "description": it.description or it.as_per_corrigendum or it.as_per_tender_doc or "",
+                "unit": it.unit,
+                "quantity": float(it.quantity) if it.quantity is not None else None,
             }
             for it in rec.items
         ]
@@ -680,6 +682,13 @@ def _serialize_corrigendum(rec):
         "against_ref_no": rec.against_ref_no,
         "ref_title": rec.ref_title,
         "issue_date": rec.issue_date.isoformat() if rec.issue_date else None,
+        "closing_date_time": rec.closing_date_time.isoformat() if rec.closing_date_time else None,
+        "opening_date_time": rec.opening_date_time.isoformat() if rec.opening_date_time else None,
+        "payment_terms": rec.payment_terms,
+        "emd": rec.emd,
+        "delivery_schedule": rec.delivery_schedule,
+        "tender_fee": rec.tender_fee,
+        "technical_specifications": rec.technical_specifications,
         "items": items_list,
         "remark": rec.remark,
         "remarks": get_step_remarks_for_response(rec.project_id, 3, fallback_raw=rec.remark, entity_id=rec.id),
@@ -737,6 +746,9 @@ def create_corrigendum():
             sr_no=it.get("sr_no"),
             as_per_tender_doc=it.get("as_per_tender_doc"),
             as_per_corrigendum=it.get("as_per_corrigendum"),
+            description=it.get("description"),
+            unit=it.get("unit"),
+            quantity=it.get("quantity"),
         ))
 
     db.session.add(rec)
@@ -777,6 +789,9 @@ def update_corrigendum(rec_id):
                 sr_no=it.get("sr_no"),
                 as_per_tender_doc=it.get("as_per_tender_doc"),
                 as_per_corrigendum=it.get("as_per_corrigendum"),
+                description=it.get("description"),
+                unit=it.get("unit"),
+                quantity=it.get("quantity"),
             ))
 
     _save_attachments(files, "corrigendum", rec.id, user_id)

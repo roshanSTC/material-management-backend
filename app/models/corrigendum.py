@@ -32,6 +32,34 @@ class Corrigendum(db.Model):
         db.Date,
         nullable=True,
     )
+    closing_date_time = db.Column(
+        db.DateTime,
+        nullable=True,
+    )
+    opening_date_time = db.Column(
+        db.DateTime,
+        nullable=True,
+    )
+    payment_terms = db.Column(
+        db.Text,
+        nullable=True,
+    )
+    emd = db.Column(
+        db.String(100),
+        nullable=True,
+    )
+    delivery_schedule = db.Column(
+        db.Text,
+        nullable=True,
+    )
+    tender_fee = db.Column(
+        db.String(100),
+        nullable=True,
+    )
+    technical_specifications = db.Column(
+        db.Text,
+        nullable=True,
+    )
     remark = db.Column(
         db.Text,
         nullable=True,
@@ -88,6 +116,18 @@ class CorrigendumItem(db.Model):
         db.Text,
         nullable=True,
     )
+    description = db.Column(
+        db.Text,
+        nullable=True,
+    )
+    unit = db.Column(
+        db.String(50),
+        nullable=True,
+    )
+    quantity = db.Column(
+        db.Numeric(15, 3),
+        nullable=True,
+    )
     created_at = db.Column(
         db.DateTime,
         nullable=False,
@@ -112,6 +152,9 @@ class CorrigendumItem(db.Model):
             "sr_no": self.sr_no,
             "as_per_tender_doc": self.as_per_tender_doc,
             "as_per_corrigendum": self.as_per_corrigendum,
+            "description": self.description,
+            "unit": self.unit,
+            "quantity": float(self.quantity) if self.quantity is not None else None,
         }
 
     def __repr__(self) -> str:

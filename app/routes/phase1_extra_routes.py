@@ -853,7 +853,13 @@ def handle_get_latest_techno_commercial_tender(args=None):
             return _error("PROJECT_NOT_FOUND", f"Project {pid} not found.", 404)
         query = query.filter_by(project_id=pid)
 
-    is_tct = not request or "techno-commercial" in getattr(request, "path", "")
+    path = getattr(request, "path", "") if request else ""
+    is_tct = not request or "techno-commercial" in path
+    if any(k in path for k in ("single-tender", "/ste")):
+        query = query.filter(TechnoCommercialTender.form_code == "FORM_33_STE")
+    elif "techno-commercial" in path:
+        query = query.filter(TechnoCommercialTender.form_code == "FORM_30_TECHNO_COMMERCIAL_TENDER")
+
     entity_name = "Techno-commercial tender" if is_tct else "Single tender enquiry"
     rec = query.order_by(TechnoCommercialTender.id.desc()).first()
     if not rec:

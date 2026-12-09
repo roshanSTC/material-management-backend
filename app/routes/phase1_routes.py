@@ -663,54 +663,65 @@ for bp in (pqb_bid_document_bp, pqb_bid_document_singular_bp):
 def _get_corrigendum_baseline_snapshot(project_id: int) -> dict | None:
     """Return the latest preceding tender/enquiry snapshot for a project, or None."""
     import json
+    from app.models import GlobalTenderEnquiry
     from app.models.techno_commercial_tender import TechnoCommercialTender
     from app.models.international_competitive_bidding import InternationalCompetitiveBidding
     from app.models.customer_tender import CustomerTender
     from app.routes.phase1_extra_routes import (
+        _serialize_global_tender_enquiry,
         _serialize_techno_commercial_tender,
         _serialize_international_competitive_bidding,
     )
     from app.routes.customer_tender import _customer_tender_response
 
+    def _ts(rec):
+        dt = getattr(rec, "updated_at", None) or getattr(rec, "created_at", None) or datetime.min
+        return dt.replace(tzinfo=None) if getattr(dt, "tzinfo", None) else dt
+
+    def _latest(model):
+        return (
+            model.query.filter_by(project_id=project_id)
+            .order_by(db.func.coalesce(model.updated_at, model.created_at).desc(), model.id.desc())
+            .first()
+        )
+
     candidates = []
 
-    lte_rec = LimitedTenderEnquiry.query.filter_by(project_id=project_id).order_by(LimitedTenderEnquiry.id.desc()).first()
-    if lte_rec:
-        t = lte_rec.updated_at or lte_rec.created_at or datetime.min
-        candidates.append((t, "FORM_04_LTE", "Limited Tender Enquiry (LTE)", _serialize_lte(lte_rec)))
+    gte_rec = _latest(GlobalTenderEnquiry)
+    if gte_rec:
+        candidates.append((_ts(gte_rec), gte_rec.id, gte_rec.form_code or "FORM_37_GTE", "Global Tender Enquiry (GTE)", _serialize_global_tender_enquiry(gte_rec)))
 
-    tct_rec = TechnoCommercialTender.query.filter_by(project_id=project_id).order_by(TechnoCommercialTender.id.desc()).first()
+    lte_rec = _latest(LimitedTenderEnquiry)
+    if lte_rec:
+        candidates.append((_ts(lte_rec), lte_rec.id, "FORM_04_LTE", "Limited Tender Enquiry (LTE)", _serialize_lte(lte_rec)))
+
+    tct_rec = _latest(TechnoCommercialTender)
     if tct_rec:
-        t = tct_rec.updated_at or tct_rec.created_at or datetime.min
         fcode = tct_rec.form_code or "FORM_30_TECHNO_COMMERCIAL_TENDER"
         sname = "Single Tender Enquiry (STE)" if "33" in fcode or "STE" in fcode else "Techno Commercial Tender"
-        candidates.append((t, fcode, sname, _serialize_techno_commercial_tender(tct_rec)))
+        candidates.append((_ts(tct_rec), tct_rec.id, fcode, sname, _serialize_techno_commercial_tender(tct_rec)))
 
-    icb_rec = InternationalCompetitiveBidding.query.filter_by(project_id=project_id).order_by(InternationalCompetitiveBidding.id.desc()).first()
+    icb_rec = _latest(InternationalCompetitiveBidding)
     if icb_rec:
-        t = icb_rec.updated_at or icb_rec.created_at or datetime.min
-        candidates.append((t, "FORM_35_ICB", "International Competitive Bidding (ICB)", _serialize_international_competitive_bidding(icb_rec)))
+        candidates.append((_ts(icb_rec), icb_rec.id, "FORM_35_ICB", "International Competitive Bidding (ICB)", _serialize_international_competitive_bidding(icb_rec)))
 
-    pac_rec = CustomerTender.query.filter_by(project_id=project_id).order_by(CustomerTender.id.desc()).first()
+    pac_rec = _latest(CustomerTender)
     if pac_rec:
-        t = pac_rec.updated_at or pac_rec.created_at or datetime.min
-        candidates.append((t, "FORM_13_PAC_TENDER", "PAC Tender", _customer_tender_response(pac_rec)))
+        candidates.append((_ts(pac_rec), pac_rec.id, "FORM_13_PAC_TENDER", "PAC Tender", _customer_tender_response(pac_rec)))
 
-    eoi_rec = ExpressionOfInterest.query.filter_by(project_id=project_id).order_by(ExpressionOfInterest.id.desc()).first()
+    eoi_rec = _latest(ExpressionOfInterest)
     if eoi_rec:
-        t = eoi_rec.updated_at or eoi_rec.created_at or datetime.min
-        candidates.append((t, "FORM_07_EOI", "Expression of Interest (EOI)", _serialize_eoi(eoi_rec)))
+        candidates.append((_ts(eoi_rec), eoi_rec.id, "FORM_07_EOI", "Expression of Interest (EOI)", _serialize_eoi(eoi_rec)))
 
-    pqb_rec = PreQualificationBid.query.filter_by(project_id=project_id).order_by(PreQualificationBid.id.desc()).first()
+    pqb_rec = _latest(PreQualificationBid)
     if pqb_rec:
-        t = pqb_rec.updated_at or pqb_rec.created_at or datetime.min
-        candidates.append((t, "FORM_01_PQB", "National Pre-Qualification Bid (PQB)", _serialize_pqb(pqb_rec)))
+        candidates.append((_ts(pqb_rec), pqb_rec.id, "FORM_01_PQB", "National Pre-Qualification Bid (PQB)", _serialize_pqb(pqb_rec)))
 
     if not candidates:
         return None
 
-    candidates.sort(key=lambda c: c[0], reverse=True)
-    _, best_fcode, best_sname, best_data = candidates[0]
+    candidates.sort(key=lambda c: (c[0], c[1]), reverse=True)
+    _, _, best_fcode, best_sname, best_data = candidates[0]
     best_data["form_code"] = best_fcode
     best_data["step_name"] = best_sname
     return json.loads(json.dumps(best_data, default=str))

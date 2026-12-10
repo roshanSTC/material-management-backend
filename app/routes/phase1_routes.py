@@ -699,6 +699,49 @@ def _get_corrigendum_baseline_snapshot(project_id: int) -> dict | None:
             .first()
         )
 
+    def _serialize_candidate(fcode, sname, rec, serializer):
+        data = serializer(rec)
+        data["form_code"] = fcode
+        data["step_name"] = sname
+        return json.loads(json.dumps(data, default=str))
+
+    # Map form_code -> (model, default_step_name, serializer)
+    form_map = {
+        "FORM_37_GTE": (GlobalTenderEnquiry, "Global Tender Enquiry (GTE)", _serialize_global_tender_enquiry),
+        "FORM_38_BID_DOC_GTE": (BidDocumentGte, "Bid Document - GTE", _serialize_bid_doc_gte),
+        "FORM_35_ICB": (InternationalCompetitiveBidding, "International Competitive Bidding (ICB)", _serialize_international_competitive_bidding),
+        "FORM_36_BID_DOC_ICB": (BidDocumentIcb, "Bid Document - ICB", _serialize_bid_doc_icb),
+        "FORM_30_TECHNO_COMMERCIAL_TENDER": (TechnoCommercialTender, "Techno Commercial Tender", _serialize_techno_commercial_tender),
+        "FORM_33_STE": (TechnoCommercialTender, "Single Tender Enquiry (STE)", _serialize_techno_commercial_tender),
+        "FORM_29_BID_DOC_TECHNO_COMMERCIAL": (BidDocumentTechnoCommercial, "Bid Document - Techno-Commercial Tender", _serialize_bid_doc_techno_commercial),
+        "FORM_34_BID_DOC_STE": (BidDocumentSte, "Bid Document - STE", _serialize_bid_doc_ste),
+        "FORM_04_LTE": (LimitedTenderEnquiry, "Limited Tender Enquiry (LTE)", _serialize_lte),
+        "FORM_31_BID_DOC_LTE": (BidDocumentLte, "Bid Document - LTE", _serialize_bid_doc_lte),
+        "FORM_13_PAC_TENDER": (CustomerTender, "PAC Tender", _customer_tender_response),
+        "FORM_07_EOI": (ExpressionOfInterest, "Expression of Interest (EOI)", _serialize_eoi),
+        "FORM_39_BID_DOC_EOI": (BidDocumentEoi, "Bid Document - EOI", _serialize_bid_doc_eoi),
+        "FORM_01_PQB": (PreQualificationBid, "National Pre-Qualification Bid (PQB)", _serialize_pqb),
+        "FORM_02_PQB_BID_DOCUMENT": (PqbBidDocument, "Bid Document - PQB", _serialize_pqb_doc),
+    }
+
+    # Prefer the latest preceding step in the project's step order
+    steps = (
+        ProjectStep.query.filter_by(project_id=project_id)
+        .order_by(db.func.coalesce(ProjectStep.step_order, ProjectStep.step_number, 0).desc(), ProjectStep.id.desc())
+        .all()
+    )
+    for step in steps:
+        fcode = step.form_code
+        if not fcode or fcode == "FORM_03_CORRIGENDUM":
+            continue
+        entry = form_map.get(fcode)
+        if not entry:
+            continue
+        model, default_sname, serializer = entry
+        rec = _latest(model)
+        if rec:
+            return _serialize_candidate(getattr(rec, "form_code", None) or fcode, step.step_name or default_sname, rec, serializer)
+
     candidates = []
 
     gte_rec = _latest(GlobalTenderEnquiry)
@@ -803,7 +846,7 @@ def _serialize_corrigendum(rec):
         "remark": rec.remark,
         "remarks": get_step_remarks_for_response(rec.project_id, 3, fallback_raw=rec.remark, entity_id=rec.id),
         "attachments": _serialize_attachments("corrigendum", rec.id),
-        "tender_snapshot": rec.tender_snapshot if rec.tender_snapshot is not None else _get_corrigendum_baseline_snapshot(rec.project_id),
+        "tender_snapshot": _get_corrigendum_baseline_snapshot(rec.project_id),
         "created_at": rec.created_at.isoformat() if rec.created_at else None,
         "updated_at": rec.updated_at.isoformat() if rec.updated_at else None,
     }

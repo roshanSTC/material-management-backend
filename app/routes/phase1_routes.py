@@ -665,11 +665,13 @@ def _get_corrigendum_baseline_snapshot(project_id: int) -> dict | None:
     import json
     from app.models import (
         BidDocumentEoi,
+        BidDocumentETender,
         BidDocumentGte,
         BidDocumentIcb,
         BidDocumentLte,
         BidDocumentSte,
         BidDocumentTechnoCommercial,
+        ETender,
         GlobalTenderEnquiry,
     )
     from app.models.techno_commercial_tender import TechnoCommercialTender
@@ -677,11 +679,13 @@ def _get_corrigendum_baseline_snapshot(project_id: int) -> dict | None:
     from app.models.customer_tender import CustomerTender
     from app.routes.phase1_extra_routes import (
         _serialize_bid_doc_eoi,
+        _serialize_bid_doc_e_tender,
         _serialize_bid_doc_gte,
         _serialize_bid_doc_icb,
         _serialize_bid_doc_lte,
         _serialize_bid_doc_ste,
         _serialize_bid_doc_techno_commercial,
+        _serialize_e_tender,
         _serialize_global_tender_enquiry,
         _serialize_techno_commercial_tender,
         _serialize_international_competitive_bidding,
@@ -801,6 +805,14 @@ def _get_corrigendum_baseline_snapshot(project_id: int) -> dict | None:
     pqb_doc_rec = _latest(PqbBidDocument)
     if pqb_doc_rec:
         candidates.append((_ts(pqb_doc_rec), pqb_doc_rec.id, "FORM_02_PQB_BID_DOCUMENT", "Bid Document - PQB", _serialize_pqb_doc(pqb_doc_rec)))
+
+    etender_rec = _latest(ETender)
+    if etender_rec:
+        candidates.append((_ts(etender_rec), etender_rec.id, etender_rec.form_code or "FORM_40_E_TENDER", "E-Tender", _serialize_e_tender(etender_rec)))
+
+    bid_etender_rec = _latest(BidDocumentETender)
+    if bid_etender_rec:
+        candidates.append((_ts(bid_etender_rec), bid_etender_rec.id, bid_etender_rec.form_code or "FORM_41_BID_DOC_E_TENDER", "Bid Document - E-Tender", _serialize_bid_doc_e_tender(bid_etender_rec)))
 
     if not candidates:
         return None

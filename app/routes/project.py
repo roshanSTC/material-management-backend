@@ -143,6 +143,8 @@ FORM_STATUS_LABELS = {
     "FORM_37_GTE": "GTE Issued",
     "FORM_38_BID_DOC_GTE": "GTE Bid Document Submitted",
     "FORM_39_BID_DOC_EOI": "EOI Bid Document Submitted",
+    "FORM_40_E_TENDER": "E-Tender Issued",
+    "FORM_41_BID_DOC_E_TENDER": "E-Tender Bid Document Submitted",
 }
 
 LABEL_BY_KEY = {

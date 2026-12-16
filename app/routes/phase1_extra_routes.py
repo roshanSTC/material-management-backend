@@ -14,8 +14,12 @@ from app.utils.payload_utils import (
 from app.models import (
     BidDocumentEoi,
     BidDocumentEoiItem,
+    BidDocumentETender,
+    BidDocumentETenderItem,
     BidDocumentGte,
     BidDocumentGteItem,
+    ETender,
+    ETenderItem,
     BidDocumentIcb,
     BidDocumentIcbItem,
     BidDocumentLte,
@@ -37,8 +41,14 @@ from app.models import (
 from app.schemas.phase1 import (
     BidDocumentEoiCreateSchema,
     BidDocumentEoiUpdateSchema,
+    BidDocumentEoiCreateSchema,
+    BidDocumentEoiUpdateSchema,
+    BidDocumentETenderCreateSchema,
+    BidDocumentETenderUpdateSchema,
     BidDocumentGteCreateSchema,
     BidDocumentGteUpdateSchema,
+    ETenderCreateSchema,
+    ETenderUpdateSchema,
     BidDocumentIcbCreateSchema,
     BidDocumentIcbUpdateSchema,
     GlobalTenderEnquiryCreateSchema,
@@ -170,6 +180,24 @@ bid_document_eoi_bp = Blueprint(
 )
 
 
+# 10. Form 40: E-Tender
+e_tenders_bp = Blueprint(
+    "e_tenders",
+    __name__,
+    url_prefix="/api/v1/e-tenders",
+    description="E-Tenders APIs",
+)
+
+
+# 11. Form 41: Bid Document E-Tender
+bid_document_e_tender_bp = Blueprint(
+    "bid_document_e_tender",
+    __name__,
+    url_prefix="/api/v1/bid-document-e-tender",
+    description="Bid Document E-Tender APIs",
+)
+
+
 EXTRA_BLUEPRINTS = [
     bid_document_techno_commercial_bp,
     techno_commercial_tender_bp,
@@ -181,6 +209,8 @@ EXTRA_BLUEPRINTS = [
     global_tender_enquiries_bp,
     bid_document_gte_bp,
     bid_document_eoi_bp,
+    e_tenders_bp,
+    bid_document_e_tender_bp,
 ]
 
 
@@ -2849,4 +2879,353 @@ bid_document_eoi_bp.route("/<int:rec_id>", methods=["GET"])(bid_document_eoi_bp.
 bid_document_eoi_bp.route("", methods=["POST"])(bid_document_eoi_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_create_bid_doc_eoi)))
 bid_document_eoi_bp.route("/<int:rec_id>", methods=["PATCH", "PUT"])(bid_document_eoi_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_update_bid_doc_eoi)))
 bid_document_eoi_bp.route("/<int:rec_id>", methods=["DELETE"])(bid_document_eoi_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_delete_bid_doc_eoi)))
+
+
+# =========================================================================
+# 10. E-TENDER (FORM_40_E_TENDER)
+# =========================================================================
+def _serialize_e_tender(rec: ETender) -> dict:
+    atts = _serialize_attachments("e_tender", rec.id)
+    remarks = get_step_remarks_for_response(
+        rec.project_id,
+        _get_step_num_for_form(rec.project_id, ["FORM_40_E_TENDER"], default=40),
+        fallback_raw=rec.remark,
+        entity_id=rec.id,
+    )
+    return {
+        "id": rec.id,
+        "project_id": rec.project_id,
+        "tender_title": rec.tender_title,
+        "tender_no": rec.tender_no,
+        "tender_issue_date": rec.tender_issue_date.isoformat() if rec.tender_issue_date else None,
+        "closing_date_time": rec.closing_date_time.isoformat() if rec.closing_date_time else None,
+        "opening_date_time": rec.opening_date_time.isoformat() if rec.opening_date_time else None,
+        "tender_fee": float(rec.tender_fee) if rec.tender_fee is not None else None,
+        "emd": float(rec.emd) if rec.emd is not None else None,
+        "currency": rec.currency,
+        "remark": rec.remark,
+        "remarks": remarks,
+        "status": rec.status or "completed",
+        "form_code": rec.form_code or "FORM_40_E_TENDER",
+        "items": [
+            {
+                "id": it.id,
+                "sr_no": it.sr_no,
+                "description": it.description,
+                "unit": it.unit,
+                "quantity": float(it.quantity) if it.quantity is not None else None,
+            }
+            for it in (rec.items or [])
+        ],
+        "attachments": atts,
+        "attachments_count": len(atts),
+        "created_at": rec.created_at.isoformat() if rec.created_at else None,
+        "updated_at": rec.updated_at.isoformat() if rec.updated_at else None,
+    }
+
+
+def handle_create_e_tender():
+    user_id = _get_user_id()
+    try:
+        raw_payload, files = _extract_payload_and_files()
+        data = ETenderCreateSchema().load(raw_payload)
+    except ValidationError as err:
+        return _error("VALIDATION_ERROR", err.messages, 422)
+
+    project = db.session.get(Project, data["project_id"])
+    if not project:
+        return _error("PROJECT_NOT_FOUND", f"Project {data['project_id']} not found.", 404)
+
+    items_data = data.pop("items", None) or []
+    data.pop("remarks", None)
+    data.pop("attachments_count", None)
+    form_code_val = data.pop("form_code", None) or "FORM_40_E_TENDER"
+    status_val = data.pop("status", None) or "completed"
+
+    rec = ETender(
+        **{k: v for k, v in data.items() if hasattr(ETender, k)},
+        form_code=form_code_val,
+        status=status_val,
+    )
+    for it in items_data:
+        rec.items.append(ETenderItem(
+            sr_no=it.get("sr_no"),
+            description=it.get("description", ""),
+            unit=it.get("unit"),
+            quantity=it.get("quantity"),
+        ))
+
+    db.session.add(rec)
+    db.session.flush()
+    _apply_remarks_and_attachments(rec, files, raw_payload, data, "e_tender", "FORM_40_E_TENDER", 40, user_id)
+    db.session.commit()
+
+    serialized = _serialize_e_tender(rec)
+    _sync_step(rec.project_id, rec.form_code or "FORM_40_E_TENDER", rec.status, serialized)
+    return jsonify(serialized), 201
+
+
+def handle_get_e_tender(rec_id=None):
+    if rec_id is not None:
+        rec = db.session.get(ETender, rec_id)
+        if not rec:
+            return _error("NOT_FOUND", f"ETender {rec_id} not found.", 404)
+        return jsonify(_serialize_e_tender(rec)), 200
+    project_id = request.args.get("project_id", type=int)
+    q = ETender.query
+    if project_id:
+        q = q.filter_by(project_id=project_id)
+    records = q.order_by(ETender.id.desc()).all()
+    return jsonify([_serialize_e_tender(r) for r in records]), 200
+
+
+def handle_get_latest_e_tender():
+    project_id = request.args.get("project_id", type=int)
+    q = ETender.query
+    if project_id:
+        q = q.filter_by(project_id=project_id)
+    rec = q.order_by(ETender.id.desc()).first()
+    if not rec:
+        return _error("NOT_FOUND", "E-Tender not found.", 404)
+    return jsonify(_serialize_e_tender(rec)), 200
+
+
+def handle_update_e_tender(rec_id: int):
+    user_id = _get_user_id()
+    rec = db.session.get(ETender, rec_id)
+    if not rec:
+        return _error("NOT_FOUND", f"ETender {rec_id} not found.", 404)
+    try:
+        raw_payload, files = _extract_payload_and_files()
+        data = ETenderUpdateSchema().load(raw_payload)
+    except ValidationError as err:
+        return _error("VALIDATION_ERROR", err.messages, 422)
+
+    items_data = data.pop("items", None) if "items" in data else None
+    data.pop("attachments_count", None)
+    for k, v in data.items():
+        if k not in ("remarks", "remark") and hasattr(rec, k):
+            setattr(rec, k, v)
+    if items_data is not None:
+        rec.items.clear()
+        for it in items_data:
+            rec.items.append(ETenderItem(
+                sr_no=it.get("sr_no"),
+                description=it.get("description", ""),
+                unit=it.get("unit"),
+                quantity=it.get("quantity"),
+            ))
+    _apply_remarks_and_attachments(rec, files, raw_payload, data, "e_tender", "FORM_40_E_TENDER", 40, user_id)
+    db.session.commit()
+    serialized = _serialize_e_tender(rec)
+    _sync_step(rec.project_id, rec.form_code or "FORM_40_E_TENDER", rec.status, serialized)
+    return jsonify(serialized), 200
+
+
+def handle_delete_e_tender(rec_id: int):
+    rec = db.session.get(ETender, rec_id)
+    if not rec:
+        return _error("NOT_FOUND", f"ETender {rec_id} not found.", 404)
+    project_id = rec.project_id
+    for a in list_attachments(entity_type="e_tender", entity_id=rec_id):
+        try:
+            delete_attachment(a.id)
+        except Exception:
+            pass
+    db.session.delete(rec)
+    db.session.commit()
+    from app.routes.project_step import sync_project_steps_from_records
+    proj = db.session.get(Project, project_id)
+    if proj:
+        sync_project_steps_from_records(proj)
+    return jsonify({"success": True, "message": "E-Tender deleted successfully."}), 200
+
+
+e_tenders_bp.route("/latest", methods=["GET"])(e_tenders_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_get_latest_e_tender)))
+e_tenders_bp.route("", methods=["GET"])(e_tenders_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_get_e_tender)))
+e_tenders_bp.route("/<int:rec_id>", methods=["GET"])(e_tenders_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_get_e_tender)))
+e_tenders_bp.route("", methods=["POST"])(e_tenders_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_create_e_tender)))
+e_tenders_bp.route("/<int:rec_id>", methods=["PATCH", "PUT"])(e_tenders_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_update_e_tender)))
+e_tenders_bp.route("/<int:rec_id>", methods=["DELETE"])(e_tenders_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_delete_e_tender)))
+
+
+# =========================================================================
+# 11. BID DOCUMENT E-TENDER (FORM_41_BID_DOC_E_TENDER)
+# =========================================================================
+def _serialize_bid_doc_e_tender(rec: BidDocumentETender) -> dict:
+    atts = _serialize_attachments("bid_document_e_tender", rec.id)
+    remarks = get_step_remarks_for_response(
+        rec.project_id,
+        _get_step_num_for_form(rec.project_id, ["FORM_41_BID_DOC_E_TENDER"], default=41),
+        fallback_raw=rec.remark,
+        entity_id=rec.id,
+    )
+    return {
+        "id": rec.id,
+        "project_id": rec.project_id,
+        "tender_title": rec.tender_title,
+        "tender_no": rec.tender_no,
+        "tender_issue_date": rec.tender_issue_date.isoformat() if rec.tender_issue_date else None,
+        "closing_date_time": rec.closing_date_time.isoformat() if rec.closing_date_time else None,
+        "opening_date_time": rec.opening_date_time.isoformat() if rec.opening_date_time else None,
+        "bid_submission_date": rec.bid_submission_date.isoformat() if rec.bid_submission_date else None,
+        "corrigendum_issued": rec.corrigendum_issued,
+        "tender_fee": float(rec.tender_fee) if rec.tender_fee is not None else None,
+        "emd": float(rec.emd) if rec.emd is not None else None,
+        "currency": rec.currency,
+        "gst_pct": float(rec.gst_pct) if rec.gst_pct is not None else None,
+        "total_net_amount": float(rec.total_net_amount) if rec.total_net_amount is not None else None,
+        "total_gross_amount": float(rec.total_gross_amount) if rec.total_gross_amount is not None else None,
+        "gst_amount": float(rec.gst_amount) if rec.gst_amount is not None else None,
+        "total_amount": float(rec.total_amount) if rec.total_amount is not None else None,
+        "remark": rec.remark,
+        "remarks": remarks,
+        "status": rec.status or "completed",
+        "form_code": rec.form_code or "FORM_41_BID_DOC_E_TENDER",
+        "items": [
+            {
+                "id": it.id,
+                "sr_no": it.sr_no,
+                "description": it.description,
+                "unit": it.unit,
+                "quantity": float(it.quantity) if it.quantity is not None else None,
+                "rate": float(it.rate) if it.rate is not None else None,
+                "total_amount": float(it.total_amount) if it.total_amount is not None else None,
+            }
+            for it in (rec.items or [])
+        ],
+        "attachments": atts,
+        "attachments_count": len(atts),
+        "created_at": rec.created_at.isoformat() if rec.created_at else None,
+        "updated_at": rec.updated_at.isoformat() if rec.updated_at else None,
+    }
+
+
+def handle_create_bid_doc_e_tender():
+    user_id = _get_user_id()
+    try:
+        raw_payload, files = _extract_payload_and_files()
+        data = BidDocumentETenderCreateSchema().load(raw_payload)
+    except ValidationError as err:
+        return _error("VALIDATION_ERROR", err.messages, 422)
+
+    project = db.session.get(Project, data["project_id"])
+    if not project:
+        return _error("PROJECT_NOT_FOUND", f"Project {data['project_id']} not found.", 404)
+
+    items_data = data.pop("items", None) or []
+    data.pop("remarks", None)
+    data.pop("attachments_count", None)
+    form_code_val = data.pop("form_code", None) or "FORM_41_BID_DOC_E_TENDER"
+    status_val = data.pop("status", None) or "completed"
+
+    rec = BidDocumentETender(
+        **{k: v for k, v in data.items() if hasattr(BidDocumentETender, k)},
+        form_code=form_code_val,
+        status=status_val,
+    )
+    for it in items_data:
+        rec.items.append(BidDocumentETenderItem(
+            sr_no=it.get("sr_no"),
+            description=it.get("description", ""),
+            unit=it.get("unit"),
+            quantity=it.get("quantity"),
+            rate=it.get("rate"),
+            total_amount=it.get("total_amount"),
+        ))
+
+    db.session.add(rec)
+    db.session.flush()
+    _apply_remarks_and_attachments(rec, files, raw_payload, data, "bid_document_e_tender", "FORM_41_BID_DOC_E_TENDER", 41, user_id)
+    db.session.commit()
+
+    serialized = _serialize_bid_doc_e_tender(rec)
+    _sync_step(rec.project_id, rec.form_code or "FORM_41_BID_DOC_E_TENDER", rec.status, serialized)
+    return jsonify(serialized), 201
+
+
+def handle_get_bid_doc_e_tender(rec_id=None):
+    if rec_id is not None:
+        rec = db.session.get(BidDocumentETender, rec_id)
+        if not rec:
+            return _error("NOT_FOUND", f"BidDocumentETender {rec_id} not found.", 404)
+        return jsonify(_serialize_bid_doc_e_tender(rec)), 200
+    project_id = request.args.get("project_id", type=int)
+    q = BidDocumentETender.query
+    if project_id:
+        q = q.filter_by(project_id=project_id)
+    records = q.order_by(BidDocumentETender.id.desc()).all()
+    return jsonify([_serialize_bid_doc_e_tender(r) for r in records]), 200
+
+
+def handle_get_latest_bid_doc_e_tender():
+    project_id = request.args.get("project_id", type=int)
+    q = BidDocumentETender.query
+    if project_id:
+        q = q.filter_by(project_id=project_id)
+    rec = q.order_by(BidDocumentETender.id.desc()).first()
+    if not rec:
+        return _error("NOT_FOUND", "Bid Document E-Tender not found.", 404)
+    return jsonify(_serialize_bid_doc_e_tender(rec)), 200
+
+
+def handle_update_bid_doc_e_tender(rec_id: int):
+    user_id = _get_user_id()
+    rec = db.session.get(BidDocumentETender, rec_id)
+    if not rec:
+        return _error("NOT_FOUND", f"BidDocumentETender {rec_id} not found.", 404)
+    try:
+        raw_payload, files = _extract_payload_and_files()
+        data = BidDocumentETenderUpdateSchema().load(raw_payload)
+    except ValidationError as err:
+        return _error("VALIDATION_ERROR", err.messages, 422)
+
+    items_data = data.pop("items", None) if "items" in data else None
+    data.pop("attachments_count", None)
+    for k, v in data.items():
+        if k not in ("remarks", "remark") and hasattr(rec, k):
+            setattr(rec, k, v)
+    if items_data is not None:
+        rec.items.clear()
+        for it in items_data:
+            rec.items.append(BidDocumentETenderItem(
+                sr_no=it.get("sr_no"),
+                description=it.get("description", ""),
+                unit=it.get("unit"),
+                quantity=it.get("quantity"),
+                rate=it.get("rate"),
+                total_amount=it.get("total_amount"),
+            ))
+    _apply_remarks_and_attachments(rec, files, raw_payload, data, "bid_document_e_tender", "FORM_41_BID_DOC_E_TENDER", 41, user_id)
+    db.session.commit()
+    serialized = _serialize_bid_doc_e_tender(rec)
+    _sync_step(rec.project_id, rec.form_code or "FORM_41_BID_DOC_E_TENDER", rec.status, serialized)
+    return jsonify(serialized), 200
+
+
+def handle_delete_bid_doc_e_tender(rec_id: int):
+    rec = db.session.get(BidDocumentETender, rec_id)
+    if not rec:
+        return _error("NOT_FOUND", f"BidDocumentETender {rec_id} not found.", 404)
+    project_id = rec.project_id
+    for a in list_attachments(entity_type="bid_document_e_tender", entity_id=rec_id):
+        try:
+            delete_attachment(a.id)
+        except Exception:
+            pass
+    db.session.delete(rec)
+    db.session.commit()
+    from app.routes.project_step import sync_project_steps_from_records
+    proj = db.session.get(Project, project_id)
+    if proj:
+        sync_project_steps_from_records(proj)
+    return jsonify({"success": True, "message": "Bid Document E-Tender deleted successfully."}), 200
+
+
+bid_document_e_tender_bp.route("/latest", methods=["GET"])(bid_document_e_tender_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_get_latest_bid_doc_e_tender)))
+bid_document_e_tender_bp.route("", methods=["GET"])(bid_document_e_tender_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_get_bid_doc_e_tender)))
+bid_document_e_tender_bp.route("/<int:rec_id>", methods=["GET"])(bid_document_e_tender_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_get_bid_doc_e_tender)))
+bid_document_e_tender_bp.route("", methods=["POST"])(bid_document_e_tender_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_create_bid_doc_e_tender)))
+bid_document_e_tender_bp.route("/<int:rec_id>", methods=["PATCH", "PUT"])(bid_document_e_tender_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_update_bid_doc_e_tender)))
+bid_document_e_tender_bp.route("/<int:rec_id>", methods=["DELETE"])(bid_document_e_tender_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_delete_bid_doc_e_tender)))
 

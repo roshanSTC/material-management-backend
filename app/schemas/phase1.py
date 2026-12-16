@@ -1052,3 +1052,107 @@ class BidDocumentEoiUpdateSchema(BasePhase1Schema):
     form_code = fields.Str(allow_none=True)
     attachments_count = FlexibleInt(allow_none=True)
     items = fields.List(fields.Nested(BidDocumentEoiItemSchema), allow_none=True)
+
+
+# =========================================================================
+# 17. E-TENDER (FORM_40_E_TENDER)
+# =========================================================================
+class ETenderItemSchema(BasePhase1Schema):
+    id = fields.Int(dump_only=True)
+    sr_no = FlexibleInt(allow_none=True)
+    description = fields.Str(allow_none=True)
+    unit = fields.Str(allow_none=True)
+    quantity = FlexibleFloat(allow_none=True)
+
+
+class ETenderCreateSchema(BasePhase1Schema):
+    project_id = FlexibleInt(required=True)
+    tender_title = fields.Str(allow_none=True)
+    tender_no = fields.Str(allow_none=True)
+    tender_issue_date = FlexibleDate(allow_none=True)
+    closing_date_time = FlexibleDateTime(allow_none=True)
+    opening_date_time = FlexibleDateTime(allow_none=True)
+    tender_fee = FlexibleFloat(allow_none=True)
+    emd = FlexibleFloat(allow_none=True)
+    currency = fields.Str(allow_none=True)
+    remarks = fields.Raw(allow_none=True)
+    status = fields.Str(allow_none=True)
+    form_code = fields.Str(allow_none=True)
+    attachments_count = FlexibleInt(allow_none=True)
+    items = fields.List(fields.Nested(ETenderItemSchema), allow_none=True)
+
+
+class ETenderUpdateSchema(BasePhase1Schema):
+    tender_title = fields.Str(allow_none=True)
+    tender_no = fields.Str(allow_none=True)
+    tender_issue_date = FlexibleDate(allow_none=True)
+    closing_date_time = FlexibleDateTime(allow_none=True)
+    opening_date_time = FlexibleDateTime(allow_none=True)
+    tender_fee = FlexibleFloat(allow_none=True)
+    emd = FlexibleFloat(allow_none=True)
+    currency = fields.Str(allow_none=True)
+    remarks = fields.Raw(allow_none=True)
+    status = fields.Str(allow_none=True)
+    form_code = fields.Str(allow_none=True)
+    attachments_count = FlexibleInt(allow_none=True)
+    items = fields.List(fields.Nested(ETenderItemSchema), allow_none=True)
+
+
+# =========================================================================
+# 18. BID DOCUMENT E-TENDER (FORM_41_BID_DOC_E_TENDER)
+# =========================================================================
+class BidDocumentETenderItemSchema(BasePhase1Schema):
+    id = fields.Int(dump_only=True)
+    sr_no = FlexibleInt(allow_none=True)
+    description = fields.Str(allow_none=True)
+    unit = fields.Str(allow_none=True)
+    quantity = FlexibleFloat(allow_none=True)
+    rate = FlexibleFloat(allow_none=True)
+    total_amount = FlexibleFloat(allow_none=True)
+
+
+class BidDocumentETenderCreateSchema(BasePhase1Schema):
+    project_id = FlexibleInt(required=True)
+    tender_title = fields.Str(allow_none=True)
+    tender_no = fields.Str(allow_none=True)
+    tender_issue_date = FlexibleDate(allow_none=True)
+    closing_date_time = FlexibleDateTime(allow_none=True)
+    opening_date_time = FlexibleDateTime(allow_none=True)
+    bid_submission_date = FlexibleDate(allow_none=True)
+    corrigendum_issued = FlexibleInt(allow_none=True)
+    tender_fee = FlexibleFloat(allow_none=True)
+    emd = FlexibleFloat(allow_none=True)
+    currency = fields.Str(allow_none=True)
+    gst_pct = FlexibleFloat(allow_none=True)
+    total_net_amount = FlexibleFloat(allow_none=True)
+    total_gross_amount = FlexibleFloat(allow_none=True)
+    gst_amount = FlexibleFloat(allow_none=True)
+    total_amount = FlexibleFloat(allow_none=True)
+    remarks = fields.Raw(allow_none=True)
+    status = fields.Str(allow_none=True)
+    form_code = fields.Str(allow_none=True)
+    attachments_count = FlexibleInt(allow_none=True)
+    items = fields.List(fields.Nested(BidDocumentETenderItemSchema), allow_none=True)
+
+
+class BidDocumentETenderUpdateSchema(BasePhase1Schema):
+    tender_title = fields.Str(allow_none=True)
+    tender_no = fields.Str(allow_none=True)
+    tender_issue_date = FlexibleDate(allow_none=True)
+    closing_date_time = FlexibleDateTime(allow_none=True)
+    opening_date_time = FlexibleDateTime(allow_none=True)
+    bid_submission_date = FlexibleDate(allow_none=True)
+    corrigendum_issued = FlexibleInt(allow_none=True)
+    tender_fee = FlexibleFloat(allow_none=True)
+    emd = FlexibleFloat(allow_none=True)
+    currency = fields.Str(allow_none=True)
+    gst_pct = FlexibleFloat(allow_none=True)
+    total_net_amount = FlexibleFloat(allow_none=True)
+    total_gross_amount = FlexibleFloat(allow_none=True)
+    gst_amount = FlexibleFloat(allow_none=True)
+    total_amount = FlexibleFloat(allow_none=True)
+    remarks = fields.Raw(allow_none=True)
+    status = fields.Str(allow_none=True)
+    form_code = fields.Str(allow_none=True)
+    attachments_count = FlexibleInt(allow_none=True)
+    items = fields.List(fields.Nested(BidDocumentETenderItemSchema), allow_none=True)

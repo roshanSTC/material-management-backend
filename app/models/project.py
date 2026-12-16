@@ -343,6 +343,20 @@ class Project(db.Model):
         lazy="select",
     )
 
+    e_tenders = db.relationship(
+        "ETender",
+        back_populates="project",
+        cascade="all, delete-orphan",
+        lazy="select",
+    )
+
+    bid_document_e_tenders = db.relationship(
+        "BidDocumentETender",
+        back_populates="project",
+        cascade="all, delete-orphan",
+        lazy="select",
+    )
+
     steps = db.relationship(
         "ProjectStep",
         back_populates="project",

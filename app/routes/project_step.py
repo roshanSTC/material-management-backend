@@ -130,6 +130,8 @@ FORM_REL_MAP = [
     ("FORM_37_GTE", "global_tender_enquiries"),
     ("FORM_38_BID_DOC_GTE", "bid_document_gtes"),
     ("FORM_39_BID_DOC_EOI", "bid_document_eois"),
+    ("FORM_40_E_TENDER", "e_tenders"),
+    ("FORM_41_BID_DOC_E_TENDER", "bid_document_e_tenders"),
 ]
 FORM_REL_DICT = dict(FORM_REL_MAP)
 

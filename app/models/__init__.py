@@ -103,6 +103,14 @@ from app.models.eway_bill import (
     EWayBill,
     EWayBillItem,
 )
+from app.models.e_tender import (
+    ETender,
+    ETenderItem,
+)
+from app.models.bid_document_e_tender import (
+    BidDocumentETender,
+    BidDocumentETenderItem,
+)
 
 
 __all__ = [
@@ -193,4 +201,8 @@ __all__ = [
     "BidDocumentEoiItem",
     "EWayBill",
     "EWayBillItem",
+    "ETender",
+    "ETenderItem",
+    "BidDocumentETender",
+    "BidDocumentETenderItem",
 ]

@@ -125,6 +125,10 @@ FORM_DEFINITIONS_SEED = [
     (37, 'FORM_37_GTE', 'Global Tender Enquiry (GTE)', 'Pre-Bidding & Tenders', 'phase-1', 'pi pi-globe', 'Global Tender Enquiry (GTE) terms, tender fee, EMD, schedule, and items', True),
     (38, 'FORM_38_BID_DOC_GTE', 'Bid Document for GTE', 'Pre-Bidding & Tenders', 'phase-1', 'pi pi-book', 'Bid Document for Global Tender Enquiry (GTE), terms, corrigendum, items, and values', True),
     (39, 'FORM_39_BID_DOC_EOI', 'Bid Document for EOI', 'Pre-Bidding & Tenders', 'phase-1', 'pi pi-book', 'Bid Document for Expression of Interest (EOI), corrigendum, items, and values', True),
+
+    # 40..41: E-Tender, Bid Document for E-Tender
+    (40, 'FORM_40_E_TENDER', 'E-Tender', 'Pre-Bidding & Tenders', 'phase-1', 'pi pi-globe', 'E-Tender terms, tender fee, EMD, schedule, and items', True),
+    (41, 'FORM_41_BID_DOC_E_TENDER', 'Bid Document for E-Tender', 'Pre-Bidding & Tenders', 'phase-1', 'pi pi-book', 'Bid Document for E-Tender, terms, corrigendum, items, and values', True),
 ]
 
 

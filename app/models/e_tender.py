@@ -21,6 +21,7 @@ class ETender(db.Model):
     tender_fee = db.Column(db.Numeric(15, 2), nullable=True)
     emd = db.Column(db.Numeric(15, 2), nullable=True)
     currency = db.Column(db.String(20), nullable=True)
+    supply_location = db.Column(db.String(255), nullable=True)
     remark = db.Column(db.Text, nullable=True)
     status = db.Column(db.String(30), default="completed", nullable=True)
     form_code = db.Column(db.String(100), default="FORM_40_E_TENDER", nullable=True)

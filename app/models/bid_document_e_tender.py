@@ -23,6 +23,7 @@ class BidDocumentETender(db.Model):
     tender_fee = db.Column(db.Numeric(15, 2), nullable=True)
     emd = db.Column(db.Numeric(15, 2), nullable=True)
     currency = db.Column(db.String(20), nullable=True)
+    supply_location = db.Column(db.String(255), nullable=True)
     gst_pct = db.Column(db.Numeric(10, 2), nullable=True)
     total_net_amount = db.Column(db.Numeric(15, 2), nullable=True)
     total_gross_amount = db.Column(db.Numeric(15, 2), nullable=True)

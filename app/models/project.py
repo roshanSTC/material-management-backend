@@ -357,6 +357,20 @@ class Project(db.Model):
         lazy="select",
     )
 
+    clarification_requests_received = db.relationship(
+        "ClarificationRequestReceived",
+        back_populates="project",
+        cascade="all, delete-orphan",
+        lazy="select",
+    )
+
+    clarification_documents_submitted = db.relationship(
+        "ClarificationDocumentSubmitted",
+        back_populates="project",
+        cascade="all, delete-orphan",
+        lazy="select",
+    )
+
     steps = db.relationship(
         "ProjectStep",
         back_populates="project",

@@ -111,6 +111,8 @@ from app.models.bid_document_e_tender import (
     BidDocumentETender,
     BidDocumentETenderItem,
 )
+from app.models.clarification_request_received import ClarificationRequestReceived
+from app.models.clarification_document_submitted import ClarificationDocumentSubmitted
 
 
 __all__ = [
@@ -205,4 +207,6 @@ __all__ = [
     "ETenderItem",
     "BidDocumentETender",
     "BidDocumentETenderItem",
+    "ClarificationRequestReceived",
+    "ClarificationDocumentSubmitted",
 ]

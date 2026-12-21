@@ -129,6 +129,10 @@ FORM_DEFINITIONS_SEED = [
     # 40..41: E-Tender, Bid Document for E-Tender
     (40, 'FORM_40_E_TENDER', 'E-Tender', 'Pre-Bidding & Tenders', 'phase-1', 'pi pi-globe', 'E-Tender terms, tender fee, EMD, schedule, and items', True),
     (41, 'FORM_41_BID_DOC_E_TENDER', 'Bid Document for E-Tender', 'Pre-Bidding & Tenders', 'phase-1', 'pi pi-book', 'Bid Document for E-Tender, terms, corrigendum, items, and values', True),
+
+    # 42..43: Clarification / Shortfall Documents
+    (42, 'FORM_42_CLARIFICATION_REQUEST_RECEIVED', 'Clarification / Shortfall Documents Request Received', 'Pre-Bidding & Tenders', 'phase-1', 'pi pi-inbox', 'Clarification / shortfall documents request received from customer', True),
+    (43, 'FORM_43_CLARIFICATION_SUBMITTED', 'Clarification / Shortfall Documents Submitted', 'Pre-Bidding & Tenders', 'phase-1', 'pi pi-send', 'Clarification / shortfall documents submitted to customer', True),
 ]
 
 

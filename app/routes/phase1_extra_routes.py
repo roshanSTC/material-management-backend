@@ -18,6 +18,8 @@ from app.models import (
     BidDocumentETenderItem,
     BidDocumentGte,
     BidDocumentGteItem,
+    ClarificationDocumentSubmitted,
+    ClarificationRequestReceived,
     ETender,
     ETenderItem,
     BidDocumentIcb,
@@ -47,6 +49,10 @@ from app.schemas.phase1 import (
     BidDocumentETenderUpdateSchema,
     BidDocumentGteCreateSchema,
     BidDocumentGteUpdateSchema,
+    ClarificationDocumentSubmittedCreateSchema,
+    ClarificationDocumentSubmittedUpdateSchema,
+    ClarificationRequestReceivedCreateSchema,
+    ClarificationRequestReceivedUpdateSchema,
     ETenderCreateSchema,
     ETenderUpdateSchema,
     BidDocumentIcbCreateSchema,
@@ -198,6 +204,24 @@ bid_document_e_tender_bp = Blueprint(
 )
 
 
+# 12. Form 42: Clarification / Shortfall Documents Request Received
+clarification_requests_received_bp = Blueprint(
+    "clarification_requests_received",
+    __name__,
+    url_prefix="/api/v1/clarification-requests-received",
+    description="Clarification / Shortfall Documents Request Received APIs",
+)
+
+
+# 13. Form 43: Clarification / Shortfall Documents Submitted
+clarification_documents_submitted_bp = Blueprint(
+    "clarification_documents_submitted",
+    __name__,
+    url_prefix="/api/v1/clarification-documents-submitted",
+    description="Clarification / Shortfall Documents Submitted APIs",
+)
+
+
 EXTRA_BLUEPRINTS = [
     bid_document_techno_commercial_bp,
     techno_commercial_tender_bp,
@@ -211,6 +235,8 @@ EXTRA_BLUEPRINTS = [
     bid_document_eoi_bp,
     e_tenders_bp,
     bid_document_e_tender_bp,
+    clarification_requests_received_bp,
+    clarification_documents_submitted_bp,
 ]
 
 
@@ -3230,4 +3256,297 @@ bid_document_e_tender_bp.route("/<int:rec_id>", methods=["GET"])(bid_document_e_
 bid_document_e_tender_bp.route("", methods=["POST"])(bid_document_e_tender_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_create_bid_doc_e_tender)))
 bid_document_e_tender_bp.route("/<int:rec_id>", methods=["PATCH", "PUT"])(bid_document_e_tender_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_update_bid_doc_e_tender)))
 bid_document_e_tender_bp.route("/<int:rec_id>", methods=["DELETE"])(bid_document_e_tender_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_delete_bid_doc_e_tender)))
+
+
+# =========================================================================
+# 12. CLARIFICATION / SHORTFALL DOCUMENTS REQUEST RECEIVED (FORM_42)
+# =========================================================================
+def _serialize_clarification_request_received(rec: ClarificationRequestReceived) -> dict:
+    atts = _serialize_attachments("clarification_request_received", rec.id)
+    remarks = get_step_remarks_for_response(
+        rec.project_id,
+        _get_step_num_for_form(rec.project_id, ["FORM_42_CLARIFICATION_REQUEST_RECEIVED"], default=42),
+        fallback_raw=rec.remark,
+        entity_id=rec.id,
+    )
+    return {
+        "id": rec.id,
+        "project_id": rec.project_id,
+        "customer_name": rec.customer_name,
+        "clarification_received_date": rec.clarification_received_date.isoformat() if rec.clarification_received_date else None,
+        "clarification_reference_no": rec.clarification_reference_no,
+        "clarification_shortfall_details": rec.clarification_shortfall_details,
+        "documents_requested_by_customer": rec.documents_requested_by_customer,
+        "response_due_date": rec.response_due_date.isoformat() if rec.response_due_date else None,
+        "items": rec.items if rec.items is not None else [],
+        "remark": rec.remark,
+        "remarks": remarks,
+        "status": rec.status or "completed",
+        "form_code": rec.form_code or "FORM_42_CLARIFICATION_REQUEST_RECEIVED",
+        "attachments": atts,
+        "attachments_count": len(atts),
+        "created_at": rec.created_at.isoformat() if rec.created_at else None,
+        "updated_at": rec.updated_at.isoformat() if rec.updated_at else None,
+    }
+
+
+def handle_create_clarification_request_received():
+    user_id = _get_user_id()
+    try:
+        raw_payload, files = _extract_payload_and_files()
+        data = ClarificationRequestReceivedCreateSchema().load(raw_payload)
+    except ValidationError as err:
+        return _error("VALIDATION_ERROR", err.messages, 422)
+
+    project = db.session.get(Project, data["project_id"])
+    if not project:
+        return _error("PROJECT_NOT_FOUND", f"Project {data['project_id']} not found.", 404)
+
+    items_data = data.pop("items", None)
+    data.pop("remarks", None)
+    data.pop("attachments_count", None)
+    form_code_val = data.pop("form_code", None) or "FORM_42_CLARIFICATION_REQUEST_RECEIVED"
+    status_val = data.pop("status", None) or "completed"
+
+    rec = ClarificationRequestReceived(
+        **{k: v for k, v in data.items() if hasattr(ClarificationRequestReceived, k)},
+        items=items_data if items_data is not None else [],
+        form_code=form_code_val,
+        status=status_val,
+    )
+
+    db.session.add(rec)
+    db.session.flush()
+    _apply_remarks_and_attachments(
+        rec, files, raw_payload, data,
+        "clarification_request_received", "FORM_42_CLARIFICATION_REQUEST_RECEIVED", 42, user_id,
+    )
+    db.session.commit()
+
+    serialized = _serialize_clarification_request_received(rec)
+    _sync_step(rec.project_id, rec.form_code or "FORM_42_CLARIFICATION_REQUEST_RECEIVED", rec.status, serialized)
+    return jsonify(serialized), 201
+
+
+def handle_get_clarification_request_received(rec_id=None):
+    if rec_id is not None:
+        rec = db.session.get(ClarificationRequestReceived, rec_id)
+        if not rec:
+            return _error("NOT_FOUND", f"ClarificationRequestReceived {rec_id} not found.", 404)
+        return jsonify(_serialize_clarification_request_received(rec)), 200
+    project_id = request.args.get("project_id", type=int)
+    q = ClarificationRequestReceived.query
+    if project_id:
+        q = q.filter_by(project_id=project_id)
+    records = q.order_by(ClarificationRequestReceived.id.desc()).all()
+    return jsonify([_serialize_clarification_request_received(r) for r in records]), 200
+
+
+def handle_get_latest_clarification_request_received():
+    project_id = request.args.get("project_id", type=int)
+    q = ClarificationRequestReceived.query
+    if project_id:
+        q = q.filter_by(project_id=project_id)
+    rec = q.order_by(ClarificationRequestReceived.id.desc()).first()
+    if not rec:
+        return _error("NOT_FOUND", "Clarification request received not found.", 404)
+    return jsonify(_serialize_clarification_request_received(rec)), 200
+
+
+def handle_update_clarification_request_received(rec_id: int):
+    user_id = _get_user_id()
+    rec = db.session.get(ClarificationRequestReceived, rec_id)
+    if not rec:
+        return _error("NOT_FOUND", f"ClarificationRequestReceived {rec_id} not found.", 404)
+    try:
+        raw_payload, files = _extract_payload_and_files()
+        data = ClarificationRequestReceivedUpdateSchema().load(raw_payload)
+    except ValidationError as err:
+        return _error("VALIDATION_ERROR", err.messages, 422)
+
+    data.pop("attachments_count", None)
+    for k, v in data.items():
+        if k not in ("remarks", "remark") and hasattr(rec, k):
+            setattr(rec, k, v)
+    _apply_remarks_and_attachments(
+        rec, files, raw_payload, data,
+        "clarification_request_received", "FORM_42_CLARIFICATION_REQUEST_RECEIVED", 42, user_id,
+    )
+    db.session.commit()
+    serialized = _serialize_clarification_request_received(rec)
+    _sync_step(rec.project_id, rec.form_code or "FORM_42_CLARIFICATION_REQUEST_RECEIVED", rec.status, serialized)
+    return jsonify(serialized), 200
+
+
+def handle_delete_clarification_request_received(rec_id: int):
+    rec = db.session.get(ClarificationRequestReceived, rec_id)
+    if not rec:
+        return _error("NOT_FOUND", f"ClarificationRequestReceived {rec_id} not found.", 404)
+    project_id = rec.project_id
+    for a in list_attachments(entity_type="clarification_request_received", entity_id=rec_id):
+        try:
+            delete_attachment(a.id)
+        except Exception:
+            pass
+    db.session.delete(rec)
+    db.session.commit()
+    from app.routes.project_step import sync_project_steps_from_records
+    proj = db.session.get(Project, project_id)
+    if proj:
+        sync_project_steps_from_records(proj)
+    return jsonify({"success": True, "message": "Clarification request received deleted successfully."}), 200
+
+
+clarification_requests_received_bp.route("/latest", methods=["GET"])(clarification_requests_received_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_get_latest_clarification_request_received)))
+clarification_requests_received_bp.route("", methods=["GET"])(clarification_requests_received_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_get_clarification_request_received)))
+clarification_requests_received_bp.route("/<int:rec_id>", methods=["GET"])(clarification_requests_received_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_get_clarification_request_received)))
+clarification_requests_received_bp.route("", methods=["POST"])(clarification_requests_received_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_create_clarification_request_received)))
+clarification_requests_received_bp.route("/<int:rec_id>", methods=["PATCH", "PUT"])(clarification_requests_received_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_update_clarification_request_received)))
+clarification_requests_received_bp.route("/<int:rec_id>", methods=["DELETE"])(clarification_requests_received_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_delete_clarification_request_received)))
+
+
+# =========================================================================
+# 13. CLARIFICATION / SHORTFALL DOCUMENTS SUBMITTED (FORM_43)
+# =========================================================================
+def _serialize_clarification_document_submitted(rec: ClarificationDocumentSubmitted) -> dict:
+    atts = _serialize_attachments("clarification_document_submitted", rec.id)
+    remarks = get_step_remarks_for_response(
+        rec.project_id,
+        _get_step_num_for_form(rec.project_id, ["FORM_43_CLARIFICATION_SUBMITTED"], default=43),
+        fallback_raw=rec.remark,
+        entity_id=rec.id,
+    )
+    return {
+        "id": rec.id,
+        "project_id": rec.project_id,
+        "customer_name": rec.customer_name,
+        "clarification_received_date": rec.clarification_received_date.isoformat() if rec.clarification_received_date else None,
+        "response_submission_date": rec.response_submission_date.isoformat() if rec.response_submission_date else None,
+        "clarification_points": rec.clarification_points,
+        "supporting_documents_submitted": rec.supporting_documents_submitted,
+        "items": rec.items if rec.items is not None else [],
+        "remark": rec.remark,
+        "remarks": remarks,
+        "status": rec.status or "completed",
+        "form_code": rec.form_code or "FORM_43_CLARIFICATION_SUBMITTED",
+        "attachments": atts,
+        "attachments_count": len(atts),
+        "created_at": rec.created_at.isoformat() if rec.created_at else None,
+        "updated_at": rec.updated_at.isoformat() if rec.updated_at else None,
+    }
+
+
+def handle_create_clarification_document_submitted():
+    user_id = _get_user_id()
+    try:
+        raw_payload, files = _extract_payload_and_files()
+        data = ClarificationDocumentSubmittedCreateSchema().load(raw_payload)
+    except ValidationError as err:
+        return _error("VALIDATION_ERROR", err.messages, 422)
+
+    project = db.session.get(Project, data["project_id"])
+    if not project:
+        return _error("PROJECT_NOT_FOUND", f"Project {data['project_id']} not found.", 404)
+
+    items_data = data.pop("items", None)
+    data.pop("remarks", None)
+    data.pop("attachments_count", None)
+    form_code_val = data.pop("form_code", None) or "FORM_43_CLARIFICATION_SUBMITTED"
+    status_val = data.pop("status", None) or "completed"
+
+    rec = ClarificationDocumentSubmitted(
+        **{k: v for k, v in data.items() if hasattr(ClarificationDocumentSubmitted, k)},
+        items=items_data if items_data is not None else [],
+        form_code=form_code_val,
+        status=status_val,
+    )
+
+    db.session.add(rec)
+    db.session.flush()
+    _apply_remarks_and_attachments(
+        rec, files, raw_payload, data,
+        "clarification_document_submitted", "FORM_43_CLARIFICATION_SUBMITTED", 43, user_id,
+    )
+    db.session.commit()
+
+    serialized = _serialize_clarification_document_submitted(rec)
+    _sync_step(rec.project_id, rec.form_code or "FORM_43_CLARIFICATION_SUBMITTED", rec.status, serialized)
+    return jsonify(serialized), 201
+
+
+def handle_get_clarification_document_submitted(rec_id=None):
+    if rec_id is not None:
+        rec = db.session.get(ClarificationDocumentSubmitted, rec_id)
+        if not rec:
+            return _error("NOT_FOUND", f"ClarificationDocumentSubmitted {rec_id} not found.", 404)
+        return jsonify(_serialize_clarification_document_submitted(rec)), 200
+    project_id = request.args.get("project_id", type=int)
+    q = ClarificationDocumentSubmitted.query
+    if project_id:
+        q = q.filter_by(project_id=project_id)
+    records = q.order_by(ClarificationDocumentSubmitted.id.desc()).all()
+    return jsonify([_serialize_clarification_document_submitted(r) for r in records]), 200
+
+
+def handle_get_latest_clarification_document_submitted():
+    project_id = request.args.get("project_id", type=int)
+    q = ClarificationDocumentSubmitted.query
+    if project_id:
+        q = q.filter_by(project_id=project_id)
+    rec = q.order_by(ClarificationDocumentSubmitted.id.desc()).first()
+    if not rec:
+        return _error("NOT_FOUND", "Clarification document submitted not found.", 404)
+    return jsonify(_serialize_clarification_document_submitted(rec)), 200
+
+
+def handle_update_clarification_document_submitted(rec_id: int):
+    user_id = _get_user_id()
+    rec = db.session.get(ClarificationDocumentSubmitted, rec_id)
+    if not rec:
+        return _error("NOT_FOUND", f"ClarificationDocumentSubmitted {rec_id} not found.", 404)
+    try:
+        raw_payload, files = _extract_payload_and_files()
+        data = ClarificationDocumentSubmittedUpdateSchema().load(raw_payload)
+    except ValidationError as err:
+        return _error("VALIDATION_ERROR", err.messages, 422)
+
+    data.pop("attachments_count", None)
+    for k, v in data.items():
+        if k not in ("remarks", "remark") and hasattr(rec, k):
+            setattr(rec, k, v)
+    _apply_remarks_and_attachments(
+        rec, files, raw_payload, data,
+        "clarification_document_submitted", "FORM_43_CLARIFICATION_SUBMITTED", 43, user_id,
+    )
+    db.session.commit()
+    serialized = _serialize_clarification_document_submitted(rec)
+    _sync_step(rec.project_id, rec.form_code or "FORM_43_CLARIFICATION_SUBMITTED", rec.status, serialized)
+    return jsonify(serialized), 200
+
+
+def handle_delete_clarification_document_submitted(rec_id: int):
+    rec = db.session.get(ClarificationDocumentSubmitted, rec_id)
+    if not rec:
+        return _error("NOT_FOUND", f"ClarificationDocumentSubmitted {rec_id} not found.", 404)
+    project_id = rec.project_id
+    for a in list_attachments(entity_type="clarification_document_submitted", entity_id=rec_id):
+        try:
+            delete_attachment(a.id)
+        except Exception:
+            pass
+    db.session.delete(rec)
+    db.session.commit()
+    from app.routes.project_step import sync_project_steps_from_records
+    proj = db.session.get(Project, project_id)
+    if proj:
+        sync_project_steps_from_records(proj)
+    return jsonify({"success": True, "message": "Clarification document submitted deleted successfully."}), 200
+
+
+clarification_documents_submitted_bp.route("/latest", methods=["GET"])(clarification_documents_submitted_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_get_latest_clarification_document_submitted)))
+clarification_documents_submitted_bp.route("", methods=["GET"])(clarification_documents_submitted_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_get_clarification_document_submitted)))
+clarification_documents_submitted_bp.route("/<int:rec_id>", methods=["GET"])(clarification_documents_submitted_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_get_clarification_document_submitted)))
+clarification_documents_submitted_bp.route("", methods=["POST"])(clarification_documents_submitted_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_create_clarification_document_submitted)))
+clarification_documents_submitted_bp.route("/<int:rec_id>", methods=["PATCH", "PUT"])(clarification_documents_submitted_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_update_clarification_document_submitted)))
+clarification_documents_submitted_bp.route("/<int:rec_id>", methods=["DELETE"])(clarification_documents_submitted_bp.doc(security=[{"BearerAuth": []}])(jwt_required()(handle_delete_clarification_document_submitted)))
 

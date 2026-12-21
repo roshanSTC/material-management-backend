@@ -1160,3 +1160,65 @@ class BidDocumentETenderUpdateSchema(BasePhase1Schema):
     form_code = fields.Str(allow_none=True)
     attachments_count = FlexibleInt(allow_none=True)
     items = fields.List(fields.Nested(BidDocumentETenderItemSchema), allow_none=True)
+
+
+# =========================================================================
+# 19. CLARIFICATION REQUEST RECEIVED (FORM_42_CLARIFICATION_REQUEST_RECEIVED)
+# =========================================================================
+class ClarificationRequestReceivedCreateSchema(BasePhase1Schema):
+    project_id = FlexibleInt(required=True)
+    customer_name = fields.Str(allow_none=True)
+    clarification_received_date = FlexibleDate(allow_none=True)
+    clarification_reference_no = fields.Str(allow_none=True)
+    clarification_shortfall_details = fields.Str(allow_none=True)
+    documents_requested_by_customer = fields.Str(allow_none=True)
+    response_due_date = FlexibleDate(allow_none=True)
+    items = fields.List(fields.Raw(), allow_none=True)
+    remarks = fields.Raw(allow_none=True)
+    status = fields.Str(allow_none=True)
+    form_code = fields.Str(allow_none=True)
+    attachments_count = FlexibleInt(allow_none=True)
+
+
+class ClarificationRequestReceivedUpdateSchema(BasePhase1Schema):
+    customer_name = fields.Str(allow_none=True)
+    clarification_received_date = FlexibleDate(allow_none=True)
+    clarification_reference_no = fields.Str(allow_none=True)
+    clarification_shortfall_details = fields.Str(allow_none=True)
+    documents_requested_by_customer = fields.Str(allow_none=True)
+    response_due_date = FlexibleDate(allow_none=True)
+    items = fields.List(fields.Raw(), allow_none=True)
+    remarks = fields.Raw(allow_none=True)
+    status = fields.Str(allow_none=True)
+    form_code = fields.Str(allow_none=True)
+    attachments_count = FlexibleInt(allow_none=True)
+
+
+# =========================================================================
+# 20. CLARIFICATION DOCUMENTS SUBMITTED (FORM_43_CLARIFICATION_SUBMITTED)
+# =========================================================================
+class ClarificationDocumentSubmittedCreateSchema(BasePhase1Schema):
+    project_id = FlexibleInt(required=True)
+    customer_name = fields.Str(allow_none=True)
+    clarification_received_date = FlexibleDate(allow_none=True)
+    response_submission_date = FlexibleDate(allow_none=True)
+    clarification_points = fields.Str(allow_none=True)
+    supporting_documents_submitted = fields.Str(allow_none=True)
+    items = fields.List(fields.Raw(), allow_none=True)
+    remarks = fields.Raw(allow_none=True)
+    status = fields.Str(allow_none=True)
+    form_code = fields.Str(allow_none=True)
+    attachments_count = FlexibleInt(allow_none=True)
+
+
+class ClarificationDocumentSubmittedUpdateSchema(BasePhase1Schema):
+    customer_name = fields.Str(allow_none=True)
+    clarification_received_date = FlexibleDate(allow_none=True)
+    response_submission_date = FlexibleDate(allow_none=True)
+    clarification_points = fields.Str(allow_none=True)
+    supporting_documents_submitted = fields.Str(allow_none=True)
+    items = fields.List(fields.Raw(), allow_none=True)
+    remarks = fields.Raw(allow_none=True)
+    status = fields.Str(allow_none=True)
+    form_code = fields.Str(allow_none=True)
+    attachments_count = FlexibleInt(allow_none=True)

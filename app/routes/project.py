@@ -145,6 +145,8 @@ FORM_STATUS_LABELS = {
     "FORM_39_BID_DOC_EOI": "EOI Bid Document Submitted",
     "FORM_40_E_TENDER": "E-Tender Issued",
     "FORM_41_BID_DOC_E_TENDER": "E-Tender Bid Document Submitted",
+    "FORM_42_CLARIFICATION_REQUEST_RECEIVED": "Clarification Request Received",
+    "FORM_43_CLARIFICATION_SUBMITTED": "Clarification Documents Submitted",
 }
 
 LABEL_BY_KEY = {

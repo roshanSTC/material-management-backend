@@ -132,6 +132,8 @@ FORM_REL_MAP = [
     ("FORM_39_BID_DOC_EOI", "bid_document_eois"),
     ("FORM_40_E_TENDER", "e_tenders"),
     ("FORM_41_BID_DOC_E_TENDER", "bid_document_e_tenders"),
+    ("FORM_42_CLARIFICATION_REQUEST_RECEIVED", "clarification_requests_received"),
+    ("FORM_43_CLARIFICATION_SUBMITTED", "clarification_documents_submitted"),
 ]
 FORM_REL_DICT = dict(FORM_REL_MAP)
 

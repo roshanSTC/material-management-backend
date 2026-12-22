@@ -30,6 +30,7 @@ from app.services.project_step_service import (
     ProjectNotFoundError,
     ProjectStepNotFoundError,
 )
+from app.utils.delivery_period_utils import normalize_delivery_period_weeks
 from app.utils.validity_utils import normalize_validity_days
 
 
@@ -605,6 +606,7 @@ def handle_add_project_step(*args, **kwargs):
     if isinstance(initial_data, dict):
         try:
             normalize_validity_days(initial_data)
+            normalize_delivery_period_weeks(initial_data)
         except ValueError as exc:
             return {
                 "success": False,
@@ -757,6 +759,7 @@ def handle_update_step(*args, **kwargs):
 
     try:
         normalize_validity_days(current_data)
+        normalize_delivery_period_weeks(current_data)
     except ValueError as exc:
         return {
             "success": False,

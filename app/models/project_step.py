@@ -234,6 +234,15 @@ class ProjectStep(db.Model):
         if include_data:
             res["data"] = clean_data
         res.update(dates)
+
+        from app.utils.validity_utils import VALIDITY_FORM_CODES, calculate_valid_until
+        if self.form_code in VALIDITY_FORM_CODES:
+            calc_source = dict(clean_data) if isinstance(clean_data, dict) else {}
+            for k, v in dates.items():
+                if k not in calc_source or calc_source[k] is None:
+                    calc_source[k] = v
+            res["valid_until"] = calculate_valid_until(self.form_code, calc_source)
+
         return res
 
     def __repr__(self) -> str:

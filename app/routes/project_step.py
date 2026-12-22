@@ -30,6 +30,7 @@ from app.services.project_step_service import (
     ProjectNotFoundError,
     ProjectStepNotFoundError,
 )
+from app.utils.validity_utils import normalize_validity_days
 
 
 project_step_bp = Blueprint(
@@ -602,6 +603,16 @@ def handle_add_project_step(*args, **kwargs):
     )
     initial_data = payload.get("data") or {}
     if isinstance(initial_data, dict):
+        try:
+            normalize_validity_days(initial_data)
+        except ValueError as exc:
+            return {
+                "success": False,
+                "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": str(exc),
+                },
+            }, 400
         initial_data["_is_attached"] = True
 
     # Compute next step_order and safe step_number
@@ -743,6 +754,17 @@ def handle_update_step(*args, **kwargs):
     if "data" in payload and payload["data"] is not None:
         if isinstance(payload["data"], dict):
             current_data.update(payload["data"])
+
+    try:
+        normalize_validity_days(current_data)
+    except ValueError as exc:
+        return {
+            "success": False,
+            "error": {
+                "code": "VALIDATION_ERROR",
+                "message": str(exc),
+            },
+        }, 400
 
     if "status" in payload and payload["status"] is not None:
         step.status = payload["status"]

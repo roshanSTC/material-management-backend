@@ -151,6 +151,35 @@ class ProjectStep(db.Model):
         ),
     )
 
+    def _get_latest_entity_record(self):
+        if not self.project or not self.form_code:
+            return None
+        try:
+            from app.routes.project_step import FORM_REL_DICT
+            rel_attr = FORM_REL_DICT.get(self.form_code)
+            if not rel_attr:
+                return None
+            attrs = [rel_attr] if isinstance(rel_attr, str) else rel_attr
+            recs = []
+            for a in attrs:
+                val = getattr(self.project, a, None)
+                if val:
+                    if hasattr(val, "__iter__"):
+                        recs.extend(list(val))
+                    else:
+                        recs.append(val)
+            if not recs:
+                return None
+            recs.sort(key=lambda r: getattr(r, "id", 0) or 0, reverse=True)
+            latest_rec = recs[0]
+            if self.form_code in ("FORM_33_STE", "FORM_30_TECHNO_COMMERCIAL_TENDER"):
+                m = [r for r in recs if getattr(r, "form_code", "") == self.form_code]
+                if m:
+                    latest_rec = m[0]
+            return latest_rec
+        except Exception:
+            return None
+
     def _extract_date_fields(self) -> dict:
         dates = {}
         # 1. From self.data
@@ -160,34 +189,16 @@ class ProjectStep(db.Model):
                     dates[k] = v.isoformat() if hasattr(v, "isoformat") else v
 
         # 2. Check underlying entity if attached to project
-        if self.project and self.form_code:
+        latest_rec = self._get_latest_entity_record()
+        if latest_rec is not None:
             try:
-                from app.routes.project_step import FORM_REL_DICT
-                rel_attr = FORM_REL_DICT.get(self.form_code)
-                if rel_attr:
-                    attrs = [rel_attr] if isinstance(rel_attr, str) else rel_attr
-                    recs = []
-                    for a in attrs:
-                        val = getattr(self.project, a, None)
-                        if val:
-                            if hasattr(val, "__iter__"):
-                                recs.extend(list(val))
-                            else:
-                                recs.append(val)
-                    if recs:
-                        recs.sort(key=lambda r: getattr(r, "id", 0) or 0, reverse=True)
-                        latest_rec = recs[0]
-                        if self.form_code in ("FORM_33_STE", "FORM_30_TECHNO_COMMERCIAL_TENDER"):
-                            m = [r for r in recs if getattr(r, "form_code", "") == self.form_code]
-                            if m:
-                                latest_rec = m[0]
-                        for col in latest_rec.__table__.columns:
-                            c_name = col.name
-                            if is_date_key_name(c_name):
-                                if c_name not in dates or dates[c_name] is None:
-                                    val = getattr(latest_rec, c_name, None)
-                                    if val is not None:
-                                        dates[c_name] = val.isoformat() if hasattr(val, "isoformat") else str(val)
+                for col in latest_rec.__table__.columns:
+                    c_name = col.name
+                    if is_date_key_name(c_name):
+                        if c_name not in dates or dates[c_name] is None:
+                            val = getattr(latest_rec, c_name, None)
+                            if val is not None:
+                                dates[c_name] = val.isoformat() if hasattr(val, "isoformat") else str(val)
             except Exception:
                 pass
         return dates
@@ -235,13 +246,42 @@ class ProjectStep(db.Model):
             res["data"] = clean_data
         res.update(dates)
 
-        from app.utils.validity_utils import VALIDITY_FORM_CODES, calculate_valid_until
+        from app.utils.validity_utils import (
+            BID_TO_TENDER_CODE,
+            VALIDITY_FORM_CODES,
+            VALIDITY_KEYS,
+            calculate_valid_until,
+        )
         if self.form_code in VALIDITY_FORM_CODES:
             calc_source = dict(clean_data) if isinstance(clean_data, dict) else {}
             for k, v in dates.items():
                 if k not in calc_source or calc_source[k] is None:
                     calc_source[k] = v
-            res["valid_until"] = calculate_valid_until(self.form_code, calc_source)
+            latest_rec = self._get_latest_entity_record()
+            if latest_rec is not None:
+                for vk in VALIDITY_KEYS:
+                    if calc_source.get(vk) in (None, ""):
+                        rec_val = getattr(latest_rec, vk, None)
+                        if rec_val not in (None, ""):
+                            calc_source[vk] = rec_val
+            fallback_data = None
+            parent_code = BID_TO_TENDER_CODE.get(self.form_code)
+            if parent_code and self.project:
+                for sibling in getattr(self.project, "steps", None) or []:
+                    if getattr(sibling, "form_code", None) == parent_code:
+                        fallback_data = dict(sibling.data) if isinstance(sibling.data, dict) else {}
+                        try:
+                            for k, v in sibling._extract_date_fields().items():
+                                if k not in fallback_data or fallback_data[k] is None:
+                                    fallback_data[k] = v
+                        except Exception:
+                            pass
+                        break
+            res["valid_until"] = calculate_valid_until(
+                self.form_code,
+                calc_source,
+                fallback_data=fallback_data,
+            )
 
         return res
 

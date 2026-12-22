@@ -8,6 +8,7 @@ import pytest
 from app.models.project_step import ProjectStep
 from app.utils.validity_utils import (
     BID_CODES,
+    BID_TO_TENDER_CODE,
     OPENING_DATE_KEYS,
     QUOTATION_CODES,
     TENDER_CODES,
@@ -35,6 +36,13 @@ class TestNormalizeValidityDays:
             ("30 Days from opening", 30),
             ("  60  day  ", 60),
             ("45days", 45),
+            ("30d", 30),
+            ("4 weeks", 28),
+            ("90 WEEKS", 630),
+            ("1 week", 7),
+            ("2 months", 60),
+            ("3 MONTHS", 90),
+            ("1 month", 30),
         ],
     )
     def test_valid_values_normalized_to_positive_int(self, key, raw, expected):
@@ -150,7 +158,7 @@ class TestCalculateValidUntil:
         assert (
             calculate_valid_until(
                 "FORM_11_SUPPLIER_QUOTATION",
-                {"quotation_date": "2026-01-01", "quotation_validity": "30 days"},
+                {"quotation_date": "2026-01-01", "quotation_validity": "not-valid"},
             )
             is None
         )
@@ -175,6 +183,32 @@ class TestCalculateValidUntil:
             )
             is None
         )
+
+    def test_string_validity_from_dedicated_tables_calculates_valid_until(self):
+        assert (
+            calculate_valid_until(
+                "FORM_11_SUPPLIER_QUOTATION",
+                {"quotation_date": "2026-01-01", "quotation_validity": "2 months"},
+            )
+            == "2026-03-02"
+        )
+        assert (
+            calculate_valid_until(
+                "FORM_04_LTE",
+                {"bid_opening_date_time": "2026-01-01", "tender_validity": "4 weeks"},
+            )
+            == "2026-01-29"
+        )
+
+    @pytest.mark.parametrize("bid_code,tender_code", sorted(BID_TO_TENDER_CODE.items()))
+    def test_bid_forms_fall_back_to_parent_tender_opening_date(self, bid_code, tender_code):
+        assert tender_code in TENDER_CODES
+        result = calculate_valid_until(
+            bid_code,
+            {"bid_validity": 60},
+            fallback_data={"bid_opening_date_time": "2025-10-07T15:00:00"},
+        )
+        assert result == "2025-12-06"
 
 
 class TestProjectStepSerialization:
@@ -255,3 +289,7 @@ class TestMigrationModule:
         assert "* 30" in source
         assert "weeks?" in source
         assert "months?" in source
+        assert len(mod.DEDICATED_VALIDITY_COLUMNS) == 13
+        for table_name, col_name in mod.DEDICATED_VALIDITY_COLUMNS:
+            assert table_name in source
+            assert col_name in source

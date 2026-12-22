@@ -61,12 +61,12 @@ def upgrade():
                 updated_at = CURRENT_TIMESTAMP
                 WHERE data ? validity_key
                   AND jsonb_typeof(data->validity_key) = 'string'
-                  AND data->>validity_key ~* '^\\s*\\d{1,4}(\\s*(days?|d\\b).*)?$'
+                  AND data->>validity_key ~* '^\\s*\\d{1,4}(\\s*(days?|d)(\\s|$).*)?$'
                   AND data->>validity_key !~ '^\\d{4}[-/]\\d{1,2}[-/]\\d{1,2}'
                   AND data->>validity_key !~ '^\\d{1,2}[-/]\\d{1,2}[-/]\\d{4}'
                   AND (
                       CASE
-                          WHEN data->>validity_key ~* '^\\s*\\d{1,4}(\\s*(days?|d\\b).*)?$'
+                          WHEN data->>validity_key ~* '^\\s*\\d{1,4}(\\s*(days?|d)(\\s|$).*)?$'
                           THEN substring(data->>validity_key FROM '(\\d{1,4})')::int
                           ELSE 0
                       END
@@ -82,10 +82,10 @@ def upgrade():
                 updated_at = CURRENT_TIMESTAMP
                 WHERE data ? validity_key
                   AND jsonb_typeof(data->validity_key) = 'string'
-                  AND data->>validity_key ~* '^\\s*\\d{1,4}\\s*weeks?\\b.*$'
+                  AND data->>validity_key ~* '^\\s*\\d{1,4}\\s*weeks?(\\s|$).*$'
                   AND (
                       CASE
-                          WHEN data->>validity_key ~* '^\\s*\\d{1,4}\\s*weeks?\\b.*$'
+                          WHEN data->>validity_key ~* '^\\s*\\d{1,4}\\s*weeks?(\\s|$).*$'
                           THEN substring(data->>validity_key FROM '(\\d{1,4})')::int
                           ELSE 0
                       END
@@ -101,10 +101,10 @@ def upgrade():
                 updated_at = CURRENT_TIMESTAMP
                 WHERE data ? validity_key
                   AND jsonb_typeof(data->validity_key) = 'string'
-                  AND data->>validity_key ~* '^\\s*\\d{1,4}\\s*months?\\b.*$'
+                  AND data->>validity_key ~* '^\\s*\\d{1,4}\\s*months?(\\s|$).*$'
                   AND (
                       CASE
-                          WHEN data->>validity_key ~* '^\\s*\\d{1,4}\\s*months?\\b.*$'
+                          WHEN data->>validity_key ~* '^\\s*\\d{1,4}\\s*months?(\\s|$).*$'
                           THEN substring(data->>validity_key FROM '(\\d{1,4})')::int
                           ELSE 0
                       END
@@ -125,12 +125,12 @@ def upgrade():
                     UPDATE {table_name}
                     SET {col_name} = (substring({col_name} FROM '(\\d{{1,4}})')::int)::text
                     WHERE {col_name} IS NOT NULL
-                      AND {col_name} ~* '^\\s*\\d{{1,4}}(\\s*(days?|d\\b).*)?$'
+                      AND {col_name} ~* '^\\s*\\d{{1,4}}(\\s*(days?|d)(\\s|$).*)?$'
                       AND {col_name} !~ '^\\d{{4}}[-/]\\d{{1,2}}[-/]\\d{{1,2}}'
                       AND {col_name} !~ '^\\d{{1,2}}[-/]\\d{{1,2}}[-/]\\d{{4}}'
                       AND (
                           CASE
-                              WHEN {col_name} ~* '^\\s*\\d{{1,4}}(\\s*(days?|d\\b).*)?$'
+                              WHEN {col_name} ~* '^\\s*\\d{{1,4}}(\\s*(days?|d)(\\s|$).*)?$'
                               THEN substring({col_name} FROM '(\\d{{1,4}})')::int
                               ELSE 0
                           END
@@ -140,10 +140,10 @@ def upgrade():
                     UPDATE {table_name}
                     SET {col_name} = (substring({col_name} FROM '(\\d{{1,4}})')::int * 7)::text
                     WHERE {col_name} IS NOT NULL
-                      AND {col_name} ~* '^\\s*\\d{{1,4}}\\s*weeks?\\b.*$'
+                      AND {col_name} ~* '^\\s*\\d{{1,4}}\\s*weeks?(\\s|$).*$'
                       AND (
                           CASE
-                              WHEN {col_name} ~* '^\\s*\\d{{1,4}}\\s*weeks?\\b.*$'
+                              WHEN {col_name} ~* '^\\s*\\d{{1,4}}\\s*weeks?(\\s|$).*$'
                               THEN substring({col_name} FROM '(\\d{{1,4}})')::int
                               ELSE 0
                           END
@@ -153,10 +153,10 @@ def upgrade():
                     UPDATE {table_name}
                     SET {col_name} = (substring({col_name} FROM '(\\d{{1,4}})')::int * 30)::text
                     WHERE {col_name} IS NOT NULL
-                      AND {col_name} ~* '^\\s*\\d{{1,4}}\\s*months?\\b.*$'
+                      AND {col_name} ~* '^\\s*\\d{{1,4}}\\s*months?(\\s|$).*$'
                       AND (
                           CASE
-                              WHEN {col_name} ~* '^\\s*\\d{{1,4}}\\s*months?\\b.*$'
+                              WHEN {col_name} ~* '^\\s*\\d{{1,4}}\\s*months?(\\s|$).*$'
                               THEN substring({col_name} FROM '(\\d{{1,4}})')::int
                               ELSE 0
                           END

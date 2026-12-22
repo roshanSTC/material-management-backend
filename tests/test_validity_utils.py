@@ -285,6 +285,7 @@ class TestMigrationModule:
         assert "jsonb_typeof" in source
         assert "postgresql" in source
         assert "~*" in source
+        assert "\\b" not in source
         assert "* 7" in source
         assert "* 30" in source
         assert "weeks?" in source

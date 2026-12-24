@@ -72,6 +72,8 @@ def create_bid_submission(*, data: dict) -> BidSubmission:
         tender_title=_normalize_optional_string(data.get("tender_title")),
         tender_no=str(data.get("tender_no") or "").strip(),
         tender_issue_date=t_issue_date,
+        closing_date_time=_parse_datetime_val(data.get("closing_date_time")),
+        opening_date_time=_parse_datetime_val(data.get("opening_date_time")),
         total_no_corrigendum_issued=data.get("total_no_corrigendum_issued"),
         bid_submission_date=_parse_datetime_val(data.get("bid_submission_date")),
         delivery_terms=_normalize_optional_string(data.get("delivery_terms")),
@@ -148,6 +150,10 @@ def update_bid_submission(
         bid_submission.tender_title = _normalize_optional_string(data["tender_title"])
     if "tender_issue_date" in data:
         bid_submission.tender_issue_date = _parse_date_val(data["tender_issue_date"])
+    if "closing_date_time" in data:
+        bid_submission.closing_date_time = _parse_datetime_val(data["closing_date_time"])
+    if "opening_date_time" in data:
+        bid_submission.opening_date_time = _parse_datetime_val(data["opening_date_time"])
     if "total_no_corrigendum_issued" in data:
         bid_submission.total_no_corrigendum_issued = data["total_no_corrigendum_issued"]
     if "bid_submission_date" in data:

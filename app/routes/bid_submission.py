@@ -145,6 +145,16 @@ def _bid_submission_response(bid_submission):
         "tender_title": bid_submission.tender_title,
         "tender_no": bid_submission.tender_no,
         "tender_issue_date": tender_issue_date,
+        "closing_date_time": (
+            bid_submission.closing_date_time.isoformat()
+            if hasattr(bid_submission.closing_date_time, "isoformat")
+            else (str(bid_submission.closing_date_time) if bid_submission.closing_date_time else None)
+        ),
+        "opening_date_time": (
+            bid_submission.opening_date_time.isoformat()
+            if hasattr(bid_submission.opening_date_time, "isoformat")
+            else (str(bid_submission.opening_date_time) if bid_submission.opening_date_time else None)
+        ),
         "total_no_corrigendum_issued": (
             bid_submission.total_no_corrigendum_issued
             if bid_submission.total_no_corrigendum_issued is not None

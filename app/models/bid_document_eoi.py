@@ -16,6 +16,8 @@ class BidDocumentEoi(db.Model):
     eoi_title = db.Column(db.Text, nullable=True)
     eoi_no = db.Column(db.String(100), nullable=True)
     eoi_date = db.Column(db.Date, nullable=True)
+    eoi_closing_date_time = db.Column(db.DateTime, nullable=True)
+    eoi_opening_date_time = db.Column(db.DateTime, nullable=True)
     total_no_corrigendum_issued = db.Column(db.Integer, default=0, nullable=True)
     bid_submission_date = db.Column(db.Date, nullable=True)
     currency = db.Column(db.String(20), nullable=True)

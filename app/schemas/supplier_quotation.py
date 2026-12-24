@@ -2,7 +2,7 @@ from datetime import date
 from marshmallow import EXCLUDE, Schema, fields, validate
 
 from app.schemas.attachment import AttachmentResponseSchema
-from app.schemas.common import FlexibleDate, FlexibleInt
+from app.schemas.common import FlexibleDate, FlexibleInt, FlexibleString
 
 
 class SupplierQuotationItemSchema(Schema):
@@ -48,7 +48,7 @@ class SupplierQuotationCreateSchema(Schema):
     total_amount = fields.Decimal(required=False, allow_none=True, as_string=True, places=2)
     quotation_date = FlexibleDate(required=False, allow_none=True, load_default=date.today)
     currency = fields.String(required=False, allow_none=True, validate=validate.Length(max=20))
-    quotation_validity = fields.String(required=False, allow_none=True, validate=validate.Length(max=100))
+    quotation_validity = FlexibleString(required=False, allow_none=True, validate=validate.Length(max=100))
     incoterms = fields.String(required=False, allow_none=True, validate=validate.Length(max=100))
     payment_terms = fields.String(required=False, allow_none=True, validate=validate.Length(max=255))
     delivery_period = fields.String(required=False, allow_none=True, validate=validate.Length(max=100))
@@ -77,7 +77,7 @@ class SupplierQuotationUpdateSchema(Schema):
     total_amount = fields.Decimal(required=False, allow_none=True, as_string=True, places=2)
     quotation_date = FlexibleDate(required=False, allow_none=True)
     currency = fields.String(required=False, allow_none=True, validate=validate.Length(max=20))
-    quotation_validity = fields.String(required=False, allow_none=True)
+    quotation_validity = FlexibleString(required=False, allow_none=True)
     incoterms = fields.String(required=False, allow_none=True)
     payment_terms = fields.String(required=False, allow_none=True)
     delivery_period = fields.String(required=False, allow_none=True)

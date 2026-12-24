@@ -2,7 +2,7 @@ from decimal import Decimal
 from marshmallow import EXCLUDE, Schema, fields, validate
 
 from app.schemas.attachment import AttachmentResponseSchema
-from app.schemas.common import FlexibleDate, FlexibleInt
+from app.schemas.common import FlexibleDate, FlexibleDateTime, FlexibleInt, FlexibleString
 
 
 class BidSubmissionItemCreateSchema(Schema):
@@ -53,12 +53,14 @@ class BidSubmissionCreateSchema(Schema):
     tender_title = fields.String(required=False, allow_none=True)
     tender_no = fields.String(required=True, validate=validate.Length(min=1, max=100))
     tender_issue_date = FlexibleDate(required=False, allow_none=True)
+    closing_date_time = FlexibleDateTime(required=False, allow_none=True)
+    opening_date_time = FlexibleDateTime(required=False, allow_none=True)
     total_no_corrigendum_issued = FlexibleInt(required=False, allow_none=True)
     bid_submission_date = FlexibleDate(required=False, allow_none=True)
     delivery_terms = fields.String(required=False, allow_none=True, validate=validate.Length(max=100))
     delivery_period = fields.String(required=False, allow_none=True, validate=validate.Length(max=100))
     payment_terms = fields.String(required=False, allow_none=True, validate=validate.Length(max=255))
-    bid_validity = fields.String(required=False, allow_none=True, validate=validate.Length(max=100))
+    bid_validity = FlexibleString(required=False, allow_none=True, validate=validate.Length(max=100))
     warranty_period = fields.String(required=False, allow_none=True, validate=validate.Length(max=100))
     gst_pct = fields.Decimal(required=False, allow_none=True, as_string=True, places=2)
     total_net_amount = fields.Decimal(required=False, allow_none=True, as_string=True, places=2)
@@ -83,12 +85,14 @@ class BidSubmissionUpdateSchema(Schema):
     tender_title = fields.String(required=False, allow_none=True)
     tender_no = fields.String(required=False, allow_none=True)
     tender_issue_date = FlexibleDate(required=False, allow_none=True)
+    closing_date_time = FlexibleDateTime(required=False, allow_none=True)
+    opening_date_time = FlexibleDateTime(required=False, allow_none=True)
     total_no_corrigendum_issued = FlexibleInt(required=False, allow_none=True)
     bid_submission_date = FlexibleDate(required=False, allow_none=True)
     delivery_terms = fields.String(required=False, allow_none=True)
     delivery_period = fields.String(required=False, allow_none=True)
     payment_terms = fields.String(required=False, allow_none=True)
-    bid_validity = fields.String(required=False, allow_none=True)
+    bid_validity = FlexibleString(required=False, allow_none=True)
     warranty_period = fields.String(required=False, allow_none=True)
     gst_pct = fields.Decimal(required=False, allow_none=True, as_string=True, places=2)
     total_net_amount = fields.Decimal(required=False, allow_none=True, as_string=True, places=2)
@@ -137,6 +141,8 @@ class BidSubmissionResponseSchema(Schema):
     tender_title = fields.String(allow_none=True)
     tender_no = fields.String(required=True)
     tender_issue_date = fields.Date(allow_none=True)
+    closing_date_time = fields.DateTime(allow_none=True)
+    opening_date_time = fields.DateTime(allow_none=True)
     total_no_corrigendum_issued = fields.Integer(allow_none=True)
     bid_submission_date = fields.Date(allow_none=True)
     delivery_terms = fields.String(allow_none=True)

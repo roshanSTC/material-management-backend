@@ -17,6 +17,8 @@ class BidDocumentLte(db.Model):
     tender_title = db.Column(db.Text, nullable=True)
     tender_no = db.Column(db.String(100), nullable=True)
     tender_issue_date = db.Column(db.Date, nullable=True)
+    closing_date_time = db.Column(db.DateTime, nullable=True)
+    opening_date_time = db.Column(db.DateTime, nullable=True)
     total_no_corrigendum_issued = db.Column(db.Integer, default=0, nullable=True)
     bid_submission_date = db.Column(db.Date, nullable=True)
     delivery_terms = db.Column(db.String(100), nullable=True)

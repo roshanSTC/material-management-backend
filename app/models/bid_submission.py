@@ -45,6 +45,16 @@ class BidSubmission(db.Model):
         nullable=True,
     )
 
+    closing_date_time = db.Column(
+        db.DateTime,
+        nullable=True,
+    )
+
+    opening_date_time = db.Column(
+        db.DateTime,
+        nullable=True,
+    )
+
     total_no_corrigendum_issued = db.Column(
         db.Integer,
         default=0,

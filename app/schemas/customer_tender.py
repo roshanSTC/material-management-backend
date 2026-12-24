@@ -2,7 +2,7 @@ from decimal import Decimal
 from marshmallow import EXCLUDE, Schema, fields, validate
 
 from app.schemas.attachment import AttachmentResponseSchema
-from app.schemas.common import FlexibleDate, FlexibleDateTime, FlexibleInt
+from app.schemas.common import FlexibleDate, FlexibleDateTime, FlexibleInt, FlexibleString
 
 
 class CustomerTenderItemCreateSchema(Schema):
@@ -64,7 +64,7 @@ class CustomerTenderCreateSchema(Schema):
     opening_date_time = FlexibleDateTime(required=False, allow_none=True)
     closing_date_time = FlexibleDateTime(required=False, allow_none=True)
     tender_fee = fields.Decimal(required=False, allow_none=True, as_string=True, places=2)
-    validity = fields.String(required=False, allow_none=True, validate=validate.Length(max=100))
+    validity = FlexibleString(required=False, allow_none=True, validate=validate.Length(max=100))
     delivery_terms = fields.String(required=False, allow_none=True, validate=validate.Length(max=255))
     delivery_period = fields.String(required=False, allow_none=True, validate=validate.Length(max=100))
     payment_terms = fields.String(required=False, allow_none=True, validate=validate.Length(max=255))
@@ -95,7 +95,7 @@ class CustomerTenderUpdateSchema(Schema):
     opening_date_time = FlexibleDateTime(required=False, allow_none=True)
     closing_date_time = FlexibleDateTime(required=False, allow_none=True)
     tender_fee = fields.Decimal(required=False, allow_none=True, as_string=True, places=2)
-    validity = fields.String(required=False, allow_none=True)
+    validity = FlexibleString(required=False, allow_none=True)
     delivery_terms = fields.String(required=False, allow_none=True)
     delivery_period = fields.String(required=False, allow_none=True)
     payment_terms = fields.String(required=False, allow_none=True)

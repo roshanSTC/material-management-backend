@@ -2,7 +2,7 @@ from datetime import date
 from marshmallow import EXCLUDE, Schema, fields, validate
 
 from app.schemas.attachment import AttachmentResponseSchema
-from app.schemas.common import FlexibleDate, FlexibleInt
+from app.schemas.common import FlexibleDate, FlexibleInt, FlexibleString
 
 
 class CustomerQuotationItemSchema(Schema):
@@ -61,7 +61,7 @@ class CustomerQuotationCreateSchema(Schema):
         as_string=True,
         places=2,
     )
-    quotation_validity = fields.String(required=False, allow_none=True)
+    quotation_validity = FlexibleString(required=False, allow_none=True)
     remarks = fields.Raw(required=False, allow_none=True)
     items = fields.List(
         fields.Nested(CustomerQuotationItemSchema),
@@ -90,7 +90,7 @@ class CustomerQuotationUpdateSchema(Schema):
         as_string=True,
         places=2,
     )
-    quotation_validity = fields.String(required=False, allow_none=True)
+    quotation_validity = FlexibleString(required=False, allow_none=True)
     remarks = fields.Raw(required=False, allow_none=True)
     items = fields.List(
         fields.Nested(CustomerQuotationItemSchema),
